@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Jefazo Bodega - Pagar</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:var(--tg-theme-bg-color,#ffffff);--fg:var(--tg-theme-text-color,#1a1a1a);--hint:var(--tg-theme-hint-color,#6b7280);--btn:var(--tg-theme-button-color,#1d6fd6);--btnfg:var(--tg-theme-button-text-color,#ffffff);--card:var(--tg-theme-secondary-bg-color,#f3f4f6);--line:rgba(127,127,127,.25);--ok:#1a8f4c;--bad:#d64545;--warn:#b7791f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+body{padding-bottom:24px}.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+header{padding:14px 16px 10px;border-bottom:1px solid var(--line)}header b{font-size:17px}header div{color:var(--hint);font-size:13px;margin-top:2px}
+h2{margin:16px 0 8px;font-size:17px}
+.card{background:var(--card);border-radius:12px;padding:12px 14px;margin:10px 0}
+.row{display:flex;justify-content:space-between;gap:10px;padding:3px 0}.row b{white-space:nowrap}
+.hint{color:var(--hint);font-size:13px}.err{color:var(--bad);font-size:14px;margin:10px 0}.ok{color:var(--ok)}.warn{color:var(--warn)}
+label{display:block;margin:14px 0 4px;font-size:13px;color:var(--hint)}
+input,select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:inherit}
+.btn{display:block;width:100%;padding:14px;border:0;border-radius:12px;background:var(--btn);color:var(--btnfg);font:600 16px inherit;cursor:pointer;margin-top:14px}
+.btn:disabled{opacity:.45}.btn.ghost{background:var(--card);color:var(--fg)}
+.center{min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:0 24px}
+.spin{width:34px;height:34px;border:3px solid var(--line);border-top-color:var(--btn);border-radius:50%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
+.copy{border:0;background:none;color:var(--btn);font:inherit;cursor:pointer;padding:0 0 0 8px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// ====== CONFIGURACIÓN ======
+const API_URL = 'https://n8n-piloto-7a4a.onrender.com/webhook/jefazo-panel';
+// ===========================
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
+const $app = document.getElementById('app');
+const NOTA_URL = new URLSearchParams(location.search).get('n') || '';
+const usd = n => '$' + (Math.round((Number(n) + Number.EPSILON) * 100) / 100).toFixed(2);
+const bs = n => 'Bs ' + (Math.round((Number(n) + Number.EPSILON) * 100) / 100).toFixed(2);
+const el = (tag, props = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) { if (v == null || v === false) continue; if (v === true) e.setAttribute(k, ''); else if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); }
+  for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+};
+const screen = (...k) => { $app.replaceChildren(...k); window.scrollTo(0, 0); };
+const message = (t, x, b) => screen(el('div', { class: 'center' }, el('h2', { text: t }), el('div', { class: 'hint', text: x }), b || null));
+const loading = t => screen(el('div', { class: 'center' }, el('div', { class: 'spin' }), el('div', { class: 'hint', text: t })));
+async function api(accion, extra = {}) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 90000);
+  try {
+    const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal, body: JSON.stringify({ accion, initData: tg ? tg.initData : '', ...extra }) });
+    clearTimeout(t); return await r.json();
+  } catch (e) { clearTimeout(t); return { ok: false, code: 'RED', error: 'No hay conexión con el servidor. Intenta de nuevo en un momento.' }; }
+}
+let D = null;
+async function init() {
+  if (!tg || !tg.initData) return message('Abre desde Telegram', 'Esta pantalla funciona dentro del bot de Jefazo Bodega.');
+  loading('Cargando tus pedidos… (la primera vez puede tardar unos segundos)');
+  const r = await api('mis_notas');
+  if (!r.ok) return message('No se pudo abrir', r.error || 'Error desconocido', el('button', { class: 'btn', text: 'Reintentar', onclick: init }));
+  D = r;
+  const n = NOTA_URL && D.notas.find(x => x.id === NOTA_URL && x.disponibleUsd > 0.005);
+  n ? form(n) : lista();
+}
+function header(t, s) { return el('header', {}, el('b', { text: t }), s ? el('div', { text: s }) : null); }
+function lista() {
+  const tasaTxt = D.pagoHabilitado ? `Tasa del día: ${bs(D.tasa.v)} por USD` : 'La tasa del día aún no está publicada';
+  const body = el('div', { class: 'wrap' });
+  if (!D.pagoHabilitado) body.append(el('div', { class: 'card warn', text: 'Todavía no podemos recibir reportes de pago: la tasa del día no está publicada. Intenta más tarde.' }));
+  if (!D.notas.length) body.append(el('div', { class: 'card', text: '🎉 No tienes pedidos pendientes de pago.' }));
+  for (const n of D.notas) {
+    const libre = n.disponibleUsd > 0.005;
+    body.append(el('div', { class: 'card' },
+      el('div', { class: 'row' }, el('b', { text: n.id }), el('span', { class: 'hint', text: n.fecha })),
+      el('div', { class: 'row' }, el('span', { text: 'Saldo' }), el('b', { text: `${usd(n.saldoUsd)} · ${bs(n.saldoBs)}` })),
+      n.porVerificarUsd > 0 ? el('div', { class: 'hint', text: `Pagos por verificar: ${usd(n.porVerificarUsd)}` }) : null,
+      libre && D.pagoHabilitado ? el('button', { class: 'btn', text: '💸 PAGAR', onclick: () => form(n) }) : el('div', { class: 'hint', text: libre ? '' : 'Tus pagos reportados ya cubren el saldo; esperando verificación.' })));
+  }
+  body.append(el('button', { class: 'btn ghost', text: 'Cerrar', onclick: () => tg && tg.close() }));
+  screen(header('Mis pagos pendientes', D.cliente.nombre + ' · ' + tasaTxt), body);
+}
+function form(n) {
+  const S = { be: '', br: '', ref: '', monto: String(n.disponibleBs.toFixed(2)), sending: false };
+  const sel = (list, fn, ph) => { const s = el('select', {}, el('option', { value: '', text: ph }), list.map(b => el('option', { value: b.codigo, text: `${b.codigo} - ${b.banco}` }))); s.addEventListener('change', e => fn(e.target.value)); return s; };
+  const datos = el('div', { class: 'card hide', style: 'display:none' });
+  const showDatos = () => {
+    const b = D.receptores.find(x => x.codigo === S.br); if (!b) { datos.style.display = 'none'; return; }
+    const line = (k, v) => v ? el('div', { class: 'row' }, el('span', { class: 'hint', text: k }), el('span', {}, v, el('button', { class: 'copy', text: 'Copiar', onclick: () => { try { navigator.clipboard.writeText(v); } catch (e) {} } }))) : null;
+    datos.replaceChildren(el('b', { text: 'Paga por Pago móvil a:' }), line('Banco', `${b.codigo} - ${b.banco}`), line('Cédula/RIF', b.cedula), line('Teléfono', b.telefono), line('Titular', b.titular));
+    datos.style.display = 'block';
+  };
+  const ref = el('input', { type: 'text', inputmode: 'numeric', maxlength: String(D.digitosRef), placeholder: `Últimos ${D.digitosRef} dígitos` });
+  const monto = el('input', { type: 'text', inputmode: 'decimal', value: S.monto });
+  const eq = el('div', { class: 'hint' }), err = el('div', { class: 'err' });
+  const send = el('button', { class: 'btn', text: 'Reportar pago', onclick: submit });
+  const val = () => {
+    const m = Number(String(S.monto).replace(',', '.')), u = m / D.tasa.v; let e = '';
+    if (!(m > 0)) e = 'Escribe el monto en bolívares.'; else if (m > n.disponibleBs + 0.05) e = `El monto supera tu saldo disponible (${bs(n.disponibleBs)}).`;
+    else if (!S.be || !S.br) e = 'Elige el banco emisor y el banco receptor.'; else if (S.ref.length !== D.digitosRef) e = `Escribe los últimos ${D.digitosRef} dígitos de la referencia.`;
+    eq.textContent = m > 0 ? `≈ ${usd(u)} a tasa ${D.tasa.v.toFixed(2)}` : ''; err.textContent = (S.ref || S.be) ? e : ''; send.disabled = !!e || S.sending; return !e;
+  };
+  ref.addEventListener('input', e => { S.ref = e.target.value.replace(/\D/g, ''); e.target.value = S.ref; val(); });
+  monto.addEventListener('input', e => { S.monto = e.target.value; val(); });
+  async function submit() {
+    if (!val()) return; S.sending = true; send.disabled = true; send.textContent = 'Enviando…';
+    const r = await api('pagar', { idNota: n.id, bancoEmisor: S.be, bancoReceptor: S.br, referencia: S.ref, montoBs: Number(String(S.monto).replace(',', '.')) });
+    S.sending = false; send.textContent = 'Reportar pago';
+    if (r.ok) return message('✅ Pago reportado', `Nota ${n.id}\n${bs(r.bs)} (${usd(r.usd)})\n\nEl equipo lo verificará y te avisaremos por el chat.`, el('button', { class: 'btn', text: 'Cerrar', onclick: () => (tg ? tg.close() : location.reload()) }));
+    err.textContent = r.error || 'No se pudo enviar el reporte.'; val(); if (r.code === 'DUPLICADO' || r.code === 'TASA') send.disabled = true;
+  }
+  screen(header('Pagar pedido', n.id), el('div', { class: 'wrap' },
+    el('div', { class: 'card' }, el('div', { class: 'row' }, el('span', { text: 'Saldo disponible' }), el('b', { text: bs(n.disponibleBs) })), el('div', { class: 'row' }, el('span', { class: 'hint', text: 'Equivale a' }), el('span', { class: 'hint', text: `${usd(n.disponibleUsd)} · tasa ${D.tasa.v.toFixed(2)}` }))),
+    el('label', { text: 'Banco desde el que pagaste' }), sel(D.emisores, v => { S.be = v; val(); }, 'Elige tu banco…'),
+    el('label', { text: 'Banco al que pagaste' }), sel(D.receptores, v => { S.br = v; showDatos(); val(); }, 'Elige el banco receptor…'), datos,
+    el('label', { text: 'Referencia' }), ref, el('label', { text: 'Monto pagado (Bs)' }), monto, eq, err, send,
+    el('button', { class: 'btn ghost', text: '← Volver', onclick: lista })));
+  val();
+}
+init();
+</script>
+</body>
+</html>

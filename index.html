@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Jefazo Bodega - Pedidos</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  --bg:var(--tg-theme-bg-color,#ffffff);--fg:var(--tg-theme-text-color,#1a1a1a);
+  --hint:var(--tg-theme-hint-color,#6b7280);--link:var(--tg-theme-link-color,#1d6fd6);
+  --btn:var(--tg-theme-button-color,#1d6fd6);--btnfg:var(--tg-theme-button-text-color,#ffffff);
+  --card:var(--tg-theme-secondary-bg-color,#f3f4f6);--line:rgba(127,127,127,.25);
+  --ok:#1a8f4c;--bad:#d64545;--warn:#b7791f;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+body{padding-bottom:84px}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 16px 10px;border-bottom:1px solid var(--line)}
+header .who{font-weight:600}
+.credit{display:flex;justify-content:space-between;align-items:baseline;margin-top:2px;color:var(--hint);font-size:13px}
+.credit b{color:var(--fg);font-size:15px}
+.bar{height:6px;border-radius:3px;background:var(--card);margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok);transition:width .2s,background .2s}
+input,select,textarea{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:inherit}
+textarea{resize:vertical;min-height:70px}
+.filters{display:grid;grid-template-columns:1.4fr 1fr;gap:8px;margin:12px 0}
+.cat{padding:14px 0 4px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--hint);font-weight:600}
+.prod{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.prod .info{flex:1;min-width:0}
+.prod .name{font-weight:500;overflow-wrap:anywhere}
+.prod .meta{font-size:13px;color:var(--hint)}
+.prod .meta .low{color:var(--warn)}
+.price{font-weight:600;white-space:nowrap}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--fg);font-size:20px;line-height:1;cursor:pointer}
+.step button.add{background:var(--btn);color:var(--btnfg);border-color:transparent}
+.step button:disabled{opacity:.35}
+.step span{min-width:22px;text-align:center;font-weight:600}
+.cartbar{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);z-index:6}
+.btn{display:block;width:100%;max-width:640px;margin:0 auto;padding:14px;border:0;border-radius:12px;background:var(--btn);color:var(--btnfg);font:600 16px inherit;cursor:pointer}
+.btn:disabled{opacity:.45}
+.btn.ghost{background:var(--card);color:var(--fg)}
+.center{min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:0 24px}
+.spin{width:34px;height:34px;border:3px solid var(--line);border-top-color:var(--btn);border-radius:50%;animation:s 1s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+h2{margin:16px 0 8px;font-size:18px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.seg label{padding:12px;border:1px solid var(--line);border-radius:10px;text-align:center;cursor:pointer;background:var(--card)}
+.seg input{display:none}
+.seg input:checked+span{font-weight:700;color:var(--btn)}
+.seg label:has(input:checked){border-color:var(--btn)}
+.row{display:flex;justify-content:space-between;padding:6px 0}
+.row.total{border-top:1px solid var(--line);margin-top:6px;padding-top:10px;font-weight:700;font-size:17px}
+.note{font-size:13px;color:var(--hint);margin:4px 0}
+.err{color:var(--bad);font-size:14px;margin:8px 0}
+.item{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+label.f{display:block;margin:12px 0 4px;font-size:13px;color:var(--hint)}
+.hide{display:none!important}
+.pm{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--card)}
+.pm .t{font-size:12.5px;color:var(--hint);margin-bottom:6px}.pm .g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pm .m{text-align:center}.pm .m small{display:block;font-size:11.5px;color:var(--hint);line-height:1.2}.pm .m b{display:block;font-size:19px;margin:2px 0 4px;font-variant-numeric:tabular-nums}
+.pm .m i{display:block;height:5px;border-radius:3px;background:var(--line);overflow:hidden}.pm .m i u{display:block;height:100%;background:var(--ok);transition:width .2s}
+.pm .m.z b{color:var(--ok)}.pm .m.o b{color:var(--bad)}.pm .need{font-size:12.5px;margin-top:8px;color:var(--warn)}.pm .need.ok{color:var(--ok)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// ====== CONFIGURACIÓN ======
+const API_URL = 'https://n8n-piloto-7a4a.onrender.com/webhook/jefazo-api';   // ej: https://n8n-piloto-7a4a.onrender.com/webhook/jefazo-api
+// ===========================
+
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
+const $app = document.getElementById('app');
+const money = n => '$' + (Math.round((Number(n) + Number.EPSILON) * 100) / 100).toFixed(2);
+const el = (tag, props = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v === null || v === undefined || v === false) continue;
+    if (v === true) { e.setAttribute(k, ''); continue; }
+    if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+};
+const S = { data: null, cart: {}, modalidad: 'RETIRO_DEPOSITO', muni: '', zonaId: '', direccion: '', q: '', cat: '', view: 'catalog', sending: false, reqId: null };
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+
+async function api(accion, extra = {}, tries = 2) {
+  for (let i = 0; i < tries; i++) {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 90000);
+    try {
+      const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal,
+        body: JSON.stringify({ accion, initData: tg ? tg.initData : '', ...extra }) });
+      clearTimeout(t);
+      return await r.json();
+    } catch (e) { clearTimeout(t); if (i === tries - 1) return { ok: false, code: 'RED', error: 'No hay conexión con el servidor. Intenta de nuevo en un momento.' }; }
+  }
+}
+
+const cartItems = () => (S.data ? S.data.productos.filter(p => S.cart[p.sku] > 0).map(p => ({ ...p, cant: S.cart[p.sku] })) : []);
+const subtotal = () => cartItems().reduce((a, p) => a + p.precio * p.cant, 0);
+const zonaSel = () => S.data.zonas.find(z => z.id === S.zonaId);
+const delivery = () => (S.modalidad === 'DELIVERY' && zonaSel() ? zonaSel().tarifa : 0);
+const prestacion = () => (subtotal() + delivery()) * S.data.prestacionPct;
+const total = () => subtotal() + delivery() + prestacion();
+const creditoUsado = () => subtotal() + (S.data.deliveryCuentaCredito ? delivery() : 0);
+// ----- Regla de primera compra: contadores por bloque -----
+const bucketOf = p => { const c = String(p.categoria || '').trim().toUpperCase(); return c === 'FRUTAS_CONGELADAS' ? 'frutas' : c === 'LIMPIEZA' ? 'limpieza' : 'general'; };
+const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+function pstate() {
+  const P = S.data && S.data.primera; if (!P) return null;
+  const used = { general: 0, frutas: 0, limpieza: 0 }; let artFL = 0;
+  for (const p of cartItems()) { const k = bucketOf(p); used[k] = r2(used[k] + p.precio * p.cant); if (k !== 'general') artFL += p.cant; }
+  const left = { general: r2(P.general - used.general), frutas: r2(P.frutas - used.frutas), limpieza: r2(P.limpieza - used.limpieza) };
+  return { P, used, left, artFL, faltan: Math.max(0, 5 - artFL) };
+}
+const nCart = () => Object.values(S.cart).reduce((a, b) => a + b, 0);
+
+function screen(...kids) { $app.replaceChildren(...kids); document.body.style.paddingBottom = $app.querySelector('.cartbar') ? ($app.querySelector('.cartbar').offsetHeight + 16) + 'px' : '16px'; window.scrollTo(0, 0); }
+function message(title, text, btn) {
+  screen(el('div', { class: 'center' }, el('h2', { text: title }), el('div', { class: 'note', text }), btn || null));
+}
+function loading(text) { screen(el('div', { class: 'center' }, el('div', { class: 'spin' }), el('div', { class: 'note', text }))); }
+
+async function init() {
+  if (!tg || !tg.initData) { message('Abre desde Telegram', 'Este catálogo funciona dentro del bot de Jefazo Bodega en Telegram.'); return; }
+  loading('Cargando catálogo… (la primera vez puede tardar unos segundos)');
+  const r = await api('catalogo');
+  if (!r.ok) { message('No se pudo abrir', r.error || 'Error desconocido', el('button', { class: 'btn', style: 'margin-top:12px', text: 'Reintentar', onclick: init })); return; }
+  S.data = r; S.cart = {}; S.direccion = r.cliente.direccion || '';
+  try { const c = JSON.parse(sessionStorage.getItem('jb_cart') || '{}'); for (const p of r.productos) if (c[p.sku] > 0) S.cart[p.sku] = Math.min(c[p.sku], p.stock); } catch (e) {}
+  if (r.primera) { const lim = { general: r.primera.general, frutas: r.primera.frutas, limpieza: r.primera.limpieza }; // si el carrito guardado se pasa de un bloque, se vacía para no confundir
+    const u = { general: 0, frutas: 0, limpieza: 0 }; for (const p of r.productos) if (S.cart[p.sku]) u[bucketOf(p)] += p.precio * S.cart[p.sku];
+    if (u.general > lim.general + 0.001 || u.frutas > lim.frutas + 0.001 || u.limpieza > lim.limpieza + 0.001) S.cart = {}; }
+  renderCatalog();
+}
+const saveCart = () => { try { sessionStorage.setItem('jb_cart', JSON.stringify(S.cart)); } catch (e) {} };
+
+function creditHeader() {
+  const c = S.data.cliente, usado = creditoUsado();
+  const disp = Math.max(0, c.saldo - usado), pct = c.limite > 0 ? Math.min(100, ((c.limite - disp) / c.limite) * 100) : 100;
+  const bar = el('i', { style: `width:${pct}%` }); if (usado > c.saldo) bar.style.background = 'var(--bad)';
+  const ps = pstate(); let pm = null;
+  if (ps) {
+    const m = (k, lbl) => el('div', { class: 'm' + (ps.left[k] < 0.005 ? ' z' : '') + (ps.left[k] < -0.005 ? ' o' : '') }, el('small', { text: lbl }), el('b', { text: money(Math.max(0, ps.left[k])) }),
+      el('i', {}, el('u', { style: `width:${Math.min(100, (ps.used[k] / ps.P[k]) * 100)}%` })));
+    const need = ps.faltan > 0 ? el('div', { class: 'need', text: `Para tu primera compra agrega ${ps.faltan} ${ps.faltan === 1 ? 'artículo más' : 'artículos más'} entre Frutas Congeladas y Limpieza.` })
+      : el('div', { class: 'need ok', text: '✔ Cumples el mínimo de Frutas Congeladas y Limpieza.' });
+    pm = el('div', { class: 'pm' }, el('div', { class: 't', text: '🎁 Tu primera compra: lo que te queda por categoría' }),
+      el('div', { class: 'g' }, m('general', 'Víveres, charcutería y congelados'), m('frutas', 'Frutas congeladas'), m('limpieza', 'Limpieza')), need);
+  }
+  return el('header', {}, el('div', { class: 'who', text: c.nombre }),
+    el('div', { class: 'credit' }, el('span', { text: 'Crédito disponible' }), el('b', { text: money(disp) })),
+    el('div', { class: 'bar' }, bar), pm);
+}
+
+function renderCatalog() {
+  S.view = 'catalog';
+  const cats = [...new Set(S.data.productos.map(p => p.categoria))];
+  const q = S.q.trim().toLowerCase();
+  const list = S.data.productos.filter(p => (!S.cat || p.categoria === S.cat) && (!q || p.nombre.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q)));
+  const body = el('div', { class: 'wrap' });
+  const search = el('input', { type: 'search', placeholder: 'Buscar producto…', value: S.q });
+  search.addEventListener('input', e => { S.q = e.target.value; renderList(); });
+  const sel = el('select', {}, el('option', { value: '', text: 'Todas' }), cats.map(c => el('option', { value: c, text: c })));
+  sel.value = S.cat; sel.addEventListener('change', e => { S.cat = e.target.value; renderList(); });
+  body.append(el('div', { class: 'filters' }, search, sel));
+  const listBox = el('div', { id: 'list' }); body.append(listBox);
+  const bar = el('div', { class: 'cartbar' }, el('button', { class: 'btn', id: 'cartbtn', onclick: renderCheckout }));
+  screen(creditHeader(), body, bar);
+  renderList(); updateBar();
+  function renderList() {
+    const q2 = S.q.trim().toLowerCase();
+    const items = S.data.productos.filter(p => (!S.cat || p.categoria === S.cat) && (!q2 || p.nombre.toLowerCase().includes(q2) || p.sku.toLowerCase().includes(q2)));
+    const kids = []; let last = '';
+    if (!items.length) kids.push(el('div', { class: 'note', style: 'padding:24px 0;text-align:center', text: 'No hay productos disponibles con ese filtro.' }));
+    for (const p of items) {
+      if (p.categoria !== last) { kids.push(el('div', { class: 'cat', text: p.categoria })); last = p.categoria; }
+      kids.push(prodRow(p));
+    }
+    listBox.replaceChildren(...kids);
+  }
+}
+
+function prodRow(p) {
+  const qty = S.cart[p.sku] || 0;
+  const meta = el('div', { class: 'meta' }, p.unidad + ' · ', p.stock <= 5 ? el('span', { class: 'low', text: `Quedan ${p.stock}` }) : `${p.stock} disponibles`);
+  const stepper = el('div', { class: 'step' });
+  const redraw = () => {
+    const n = S.cart[p.sku] || 0; stepper.replaceChildren();
+    if (n > 0) {
+      stepper.append(el('button', { text: '−', onclick: () => change(-1) }), el('span', { text: String(n) }),
+        el('button', { class: 'add', text: '+', disabled: n >= p.stock || !fits(), onclick: () => change(1) }));
+    } else stepper.append(el('button', { class: 'add', text: '+', disabled: !fits(), onclick: () => change(1) }));
+  };
+  const fits = () => { const ps = pstate(); return !ps || ps.left[bucketOf(p)] + 0.001 >= p.precio; };
+  const change = d => {
+    if (d > 0 && !fits()) return;
+    const n = Math.max(0, Math.min(p.stock, (S.cart[p.sku] || 0) + d)); if (n) S.cart[p.sku] = n; else delete S.cart[p.sku];
+    saveCart(); refreshHeader(); document.querySelectorAll('#list .prod').forEach(r => r._redraw && r._redraw()); updateBar();
+  };
+  redraw();
+  const row = el('div', { class: 'prod' }, el('div', { class: 'info' }, el('div', { class: 'name', text: p.nombre }), meta), el('div', { class: 'price', text: money(p.precio) }), stepper);
+  row._redraw = redraw; return row;
+}
+function refreshHeader() { const h = document.querySelector('header'); if (h) h.replaceWith(creditHeader()); }
+function updateBar() {
+  const b = document.getElementById('cartbtn'); if (!b) return;
+  const n = nCart(); b.disabled = n === 0;
+  b.textContent = n ? `Ver pedido · ${n} ${n === 1 ? 'ítem' : 'ítems'} · ${money(subtotal())}` : 'Agrega productos a tu pedido';
+}
+
+function renderCheckout() {
+  S.view = 'checkout';
+  const d = S.data, items = cartItems();
+  const munis = [...new Set(d.zonas.map(z => z.nombre.split(' - ')[0]))].sort();
+  const body = el('div', { class: 'wrap' });
+  body.append(el('h2', { text: 'Tu pedido' }), el('div', {}, items.map(p => el('div', { class: 'item' }, el('span', { text: `${p.nombre} x${p.cant}` }), el('b', { text: money(p.precio * p.cant) })))));
+  body.append(el('h2', { text: '¿Cómo lo recibes?' }));
+  const seg = el('div', { class: 'seg' },
+    el('label', {}, el('input', { type: 'radio', name: 'm', value: 'RETIRO_DEPOSITO' }), el('span', { text: '🏪 Retiro en depósito' })),
+    el('label', {}, el('input', { type: 'radio', name: 'm', value: 'DELIVERY' }), el('span', { text: '🛵 Delivery' })));
+  seg.querySelectorAll('input').forEach(i => { i.checked = i.value === S.modalidad; i.addEventListener('change', () => { S.modalidad = i.value; renderCheckout(); }); });
+  body.append(seg);
+  if (S.modalidad === 'DELIVERY') {
+    const mSel = el('select', {}, el('option', { value: '', text: 'Municipio…' }), munis.map(m => el('option', { value: m, text: m })));
+    mSel.value = S.muni; mSel.addEventListener('change', e => { S.muni = e.target.value; S.zonaId = ''; renderCheckout(); });
+    const zs = d.zonas.filter(z => z.nombre.split(' - ')[0] === S.muni);
+    const zSel = el('select', {}, el('option', { value: '', text: S.muni ? 'Sector…' : 'Elige primero el municipio' }),
+      zs.map(z => el('option', { value: z.id, text: `${z.nombre.split(' - ').slice(1).join(' - ')} (${money(z.tarifa)})` })));
+    zSel.value = S.zonaId; zSel.disabled = !S.muni; zSel.addEventListener('change', e => { S.zonaId = e.target.value; renderCheckout(); });
+    const dir = el('textarea', { placeholder: 'Calle, casa/edificio, punto de referencia…', maxlength: '200' }); dir.value = S.direccion;
+    dir.addEventListener('input', e => { S.direccion = e.target.value; validate(); });
+    body.append(el('label', { class: 'f', text: 'Municipio' }), mSel, el('label', { class: 'f', text: 'Sector' }), zSel,
+      el('label', { class: 'f', text: 'Dirección exacta de entrega' }), dir, el('div', { class: 'note', text: 'Escribe la dirección completa. No usamos un punto fijo.' }));
+  }
+  const sub = subtotal(), del = delivery(), pre = prestacion(), tot = total(), c = d.cliente;
+  const usado = creditoUsado(), disp = c.saldo - usado;
+  body.append(el('h2', { text: 'Resumen' }),
+    el('div', { class: 'row' }, el('span', { text: 'Mercancía' }), el('span', { text: money(sub) })),
+    el('div', { class: 'row' }, el('span', { text: 'Delivery' }), el('span', { text: money(del) })),
+    el('div', { class: 'row' }, el('span', { text: d.prestacionPct > 0 ? `Prestación de servicio (${Math.round(d.prestacionPct * 100)}%)` : 'Prestación de servicio (exonerada)' }), el('span', { text: money(pre) })),
+    el('div', { class: 'row total' }, el('span', { text: 'Total' }), el('span', { text: money(tot) })),
+    d.primera ? el('div', { class: 'note', text: 'Primera compra: cuando la pagues se libera tu cupo completo para comprar lo que quieras.' }) : null,
+    el('div', { class: 'note', text: `Tu crédito solo aplica a la mercancía. Disponible: ${money(c.saldo)} → quedaría ${money(Math.max(0, disp))}.` }));
+  const err = el('div', { class: 'err', id: 'err' }); body.append(err);
+  const send = el('button', { class: 'btn', id: 'send', text: `Confirmar pedido · ${money(tot)}`, onclick: submit });
+  const back = el('button', { class: 'btn ghost', style: 'margin-top:8px', text: '← Seguir agregando productos', onclick: renderCatalog });
+  screen(el('header', {}, el('div', { class: 'who', text: 'Confirmar pedido' })), body, el('div', { class: 'cartbar' }, send, back));
+  validate();
+  function validate() {
+    let m = '';
+    const ps = pstate();
+    if (ps && (ps.left.general < -0.001 || ps.left.frutas < -0.001 || ps.left.limpieza < -0.001)) m = 'Te pasaste del tope de una categoría de tu primera compra. Ajusta tu pedido.';
+    else if (ps && ps.faltan > 0) m = `Para tu primera compra agrega ${ps.faltan} ${ps.faltan === 1 ? 'artículo más' : 'artículos más'} entre Frutas Congeladas y Limpieza.`;
+    else if (usado > c.saldo + 0.001) m = `Tu mercancía (${money(usado)}) supera tu crédito disponible (${money(c.saldo)}). Quita productos.`;
+    else if (S.modalidad === 'DELIVERY' && !S.zonaId) m = 'Elige municipio y sector para el delivery.';
+    else if (S.modalidad === 'DELIVERY' && S.direccion.trim().length < 8) m = 'Escribe la dirección exacta (mínimo 8 caracteres).';
+    document.getElementById('err').textContent = m; document.getElementById('send').disabled = !!m || S.sending;
+  }
+}
+
+async function submit() {
+  if (S.sending) return; S.sending = true; document.getElementById('send').disabled = true;
+  if (!S.reqId) S.reqId = uuid();
+  const r = await api('pedido', { requestId: S.reqId, modalidad: S.modalidad, zonaId: S.modalidad === 'DELIVERY' ? S.zonaId : '',
+    direccion: S.modalidad === 'DELIVERY' ? S.direccion.trim() : '', items: cartItems().map(p => ({ sku: p.sku, cant: p.cant })) }, 1);
+  S.sending = false;
+  if (r.ok) {
+    S.cart = {}; saveCart(); S.reqId = null;
+    message('✅ ¡Pedido recibido!', `Nota ${r.idNota}\nTotal: ${money(r.total)}\nCrédito disponible: ${money(r.saldoRestante)}\n\nTe enviamos el resumen al chat y tu vendedor fue notificado.`,
+      el('button', { class: 'btn', style: 'margin-top:12px', text: 'Cerrar', onclick: () => (tg ? tg.close() : location.reload()) }));
+    return;
+  }
+  if (r.code === 'DUPLICADO') { S.cart = {}; saveCart(); S.reqId = null; message('Pedido ya procesado', r.error, el('button', { class: 'btn', style: 'margin-top:12px', text: 'Cerrar', onclick: () => tg && tg.close() })); return; }
+  if (r.code !== 'RED') S.reqId = null;   // si fue rechazo de validación, el siguiente intento es nuevo
+  if (r.code === 'PRIMERA') { document.getElementById('err').textContent = r.error; document.getElementById('send').disabled = false; return; }
+  if (r.code === 'STOCK') { await init(); if (tg && tg.showAlert) tg.showAlert(r.error); else alert(r.error); return; }
+  document.getElementById('err').textContent = r.error || 'No se pudo enviar el pedido.'; document.getElementById('send').disabled = false;
+}
+init();
+</script>
+</body>
+</html>
