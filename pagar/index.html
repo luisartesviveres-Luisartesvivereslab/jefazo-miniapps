@@ -22,6 +22,9 @@ input,select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--l
 .center{min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:0 24px}
 .spin{width:34px;height:34px;border:3px solid var(--line);border-top-color:var(--btn);border-radius:50%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
 .copy{border:0;background:none;color:var(--btn);font:inherit;cursor:pointer;padding:0 0 0 8px}
+.seg{display:flex;gap:8px;margin-top:14px}.seg button{flex:1;padding:11px 8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:600 14px inherit;cursor:pointer}.seg button.on{background:var(--btn);color:var(--btnfg);border-color:transparent}
+.note{background:var(--card);border-left:3px solid var(--warn);border-radius:8px;padding:10px 12px;margin:10px 0;font-size:13px;color:var(--hint)}
+input[readonly]{opacity:.7}
 </style>
 </head>
 <body>
@@ -72,15 +75,17 @@ function lista() {
     const libre = n.disponibleUsd > 0.005;
     body.append(el('div', { class: 'card' },
       el('div', { class: 'row' }, el('b', { text: n.id }), el('span', { class: 'hint', text: n.fecha })),
+      el('div', { class: 'row' }, el('span', { class: 'hint', text: 'Total del pedido' }), el('span', { class: 'hint', text: usd(n.total) })),
+      n.cobrado > 0.005 ? el('div', { class: 'row' }, el('span', { class: 'hint', text: 'Ya abonado' }), el('span', { class: 'hint', text: usd(n.cobrado) })) : null,
       el('div', { class: 'row' }, el('span', { text: 'Saldo' }), el('b', { text: `${usd(n.saldoUsd)} · ${bs(n.saldoBs)}` })),
       n.porVerificarUsd > 0 ? el('div', { class: 'hint', text: `Pagos por verificar: ${usd(n.porVerificarUsd)}` }) : null,
-      libre && D.pagoHabilitado ? el('button', { class: 'btn', text: '💸 PAGAR', onclick: () => form(n) }) : el('div', { class: 'hint', text: libre ? '' : 'Tus pagos reportados ya cubren el saldo; esperando verificación.' })));
+      libre && D.pagoHabilitado ? el('button', { class: 'btn', text: '💸 PAGAR / ABONAR', onclick: () => form(n) }) : el('div', { class: 'hint', text: libre ? '' : 'Tus pagos reportados ya cubren el saldo; esperando verificación.' })));
   }
   body.append(el('button', { class: 'btn ghost', text: 'Cerrar', onclick: () => tg && tg.close() }));
   screen(header('Mis pagos pendientes', D.cliente.nombre + ' · ' + tasaTxt), body);
 }
 function form(n) {
-  const S = { be: '', br: '', ref: '', monto: String(n.disponibleBs.toFixed(2)), sending: false };
+  const S = { be: '', br: '', ref: '', modo: 'total', monto: String(n.disponibleBs.toFixed(2)), sending: false };
   const sel = (list, fn, ph) => { const s = el('select', {}, el('option', { value: '', text: ph }), list.map(b => el('option', { value: b.codigo, text: `${b.codigo} - ${b.banco}` }))); s.addEventListener('change', e => fn(e.target.value)); return s; };
   const datos = el('div', { class: 'card hide', style: 'display:none' });
   const showDatos = () => {
@@ -90,29 +95,34 @@ function form(n) {
     datos.style.display = 'block';
   };
   const ref = el('input', { type: 'text', inputmode: 'numeric', maxlength: String(D.digitosRef), placeholder: `Últimos ${D.digitosRef} dígitos` });
-  const monto = el('input', { type: 'text', inputmode: 'decimal', value: S.monto });
+  const monto = el('input', { type: 'text', inputmode: 'decimal', value: S.monto, readonly: true, placeholder: 'Monto que vas a abonar (Bs)' });
+  const bT = el('button', { class: 'on', text: 'Pagar todo', onclick: () => setModo('total') }), bA = el('button', { text: 'Abonar una parte', onclick: () => setModo('abono') });
+  const aviso = el('div', { class: 'note', style: 'display:none', text: 'Puedes pagar el pedido en partes. Tu crédito disponible no se libera hasta que el pedido quede pagado al 100 %.' });
+  const rest = el('div', { class: 'hint' });
   const eq = el('div', { class: 'hint' }), err = el('div', { class: 'err' });
   const send = el('button', { class: 'btn', text: 'Reportar pago', onclick: submit });
   const val = () => {
     const m = Number(String(S.monto).replace(',', '.')), u = m / D.tasa.v; let e = '';
     if (!(m > 0)) e = 'Escribe el monto en bolívares.'; else if (m > n.disponibleBs + 0.05) e = `El monto supera tu saldo disponible (${bs(n.disponibleBs)}).`;
     else if (!S.be || !S.br) e = 'Elige el banco emisor y el banco receptor.'; else if (S.ref.length !== D.digitosRef) e = `Escribe los últimos ${D.digitosRef} dígitos de la referencia.`;
-    eq.textContent = m > 0 ? `≈ ${usd(u)} a tasa ${D.tasa.v.toFixed(2)}` : ''; err.textContent = (S.ref || S.be) ? e : ''; send.disabled = !!e || S.sending; return !e;
+    eq.textContent = m > 0 ? `≈ ${usd(u)} a tasa ${D.tasa.v.toFixed(2)}` : ''; rest.textContent = (S.modo === 'abono' && m > 0 && m < n.disponibleBs - 0.05) ? `Después de este abono te quedarían ${usd(n.disponibleUsd - u)} · ${bs(n.disponibleBs - m)} por pagar.` : ''; err.textContent = (S.ref || S.be) ? e : ''; send.disabled = !!e || S.sending; return !e;
   };
+  function setModo(x) { S.modo = x; S.monto = x === 'total' ? n.disponibleBs.toFixed(2) : ''; monto.value = S.monto; monto.readOnly = x === 'total'; bT.className = x === 'total' ? 'on' : ''; bA.className = x === 'abono' ? 'on' : ''; aviso.style.display = x === 'abono' ? 'block' : 'none'; if (x === 'abono') monto.focus(); val(); }
   ref.addEventListener('input', e => { S.ref = e.target.value.replace(/\D/g, ''); e.target.value = S.ref; val(); });
   monto.addEventListener('input', e => { S.monto = e.target.value; val(); });
   async function submit() {
     if (!val()) return; S.sending = true; send.disabled = true; send.textContent = 'Enviando…';
     const r = await api('pagar', { idNota: n.id, bancoEmisor: S.be, bancoReceptor: S.br, referencia: S.ref, montoBs: Number(String(S.monto).replace(',', '.')) });
     S.sending = false; send.textContent = 'Reportar pago';
-    if (r.ok) return message('✅ Pago reportado', `Nota ${n.id}\n${bs(r.bs)} (${usd(r.usd)})\n\nEl equipo lo verificará y te avisaremos por el chat.`, el('button', { class: 'btn', text: 'Cerrar', onclick: () => (tg ? tg.close() : location.reload()) }));
+    if (r.ok) { const parcial = r.usd < n.disponibleUsd - 0.1; return message(parcial ? '✅ Abono reportado' : '✅ Pago reportado', `Nota ${n.id}\n${bs(r.bs)} (${usd(r.usd)})\n\nEl equipo lo verificará y te avisaremos por el chat.` + (parcial ? '\n\nTu crédito se libera cuando el pedido quede pagado al 100 %.' : ''), el('button', { class: 'btn', text: 'Cerrar', onclick: () => (tg ? tg.close() : location.reload()) })); }
     err.textContent = r.error || 'No se pudo enviar el reporte.'; val(); if (r.code === 'DUPLICADO' || r.code === 'TASA') send.disabled = true;
   }
   screen(header('Pagar pedido', n.id), el('div', { class: 'wrap' },
     el('div', { class: 'card' }, el('div', { class: 'row' }, el('span', { text: 'Saldo disponible' }), el('b', { text: bs(n.disponibleBs) })), el('div', { class: 'row' }, el('span', { class: 'hint', text: 'Equivale a' }), el('span', { class: 'hint', text: `${usd(n.disponibleUsd)} · tasa ${D.tasa.v.toFixed(2)}` }))),
     el('label', { text: 'Banco desde el que pagaste' }), sel(D.emisores, v => { S.be = v; val(); }, 'Elige tu banco…'),
     el('label', { text: 'Banco al que pagaste' }), sel(D.receptores, v => { S.br = v; showDatos(); val(); }, 'Elige el banco receptor…'), datos,
-    el('label', { text: 'Referencia' }), ref, el('label', { text: 'Monto pagado (Bs)' }), monto, eq, err, send,
+    el('div', { class: 'seg' }, bT, bA), aviso,
+    el('label', { text: 'Referencia' }), ref, el('label', { text: 'Monto pagado (Bs)' }), monto, eq, rest, err, send,
     el('button', { class: 'btn ghost', text: '← Volver', onclick: lista })));
   val();
 }
