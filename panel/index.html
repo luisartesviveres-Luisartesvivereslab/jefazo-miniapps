@@ -21,7 +21,13 @@ input,select,textarea{font:inherit;padding:7px 10px;border:1px solid var(--line)
 #dr dl{display:grid;grid-template-columns:100px 1fr;gap:5px 10px;margin:10px 0}#dr dt{color:var(--mut)}#dr dd{margin:0}
 .tot{margin-left:auto;width:250px}.tot div{display:flex;justify-content:space-between;padding:2px 0}.tot .t{border-top:1px solid var(--line);font-weight:600;margin-top:4px;padding-top:6px}
 .ft{list-style:none;margin:0;padding:0}.ft li{padding:6px 0;border-bottom:1px solid var(--c2)}
-#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--c2);border:1px solid var(--line);padding:10px 16px;border-radius:10px;display:none;z-index:9}#toast.e{border-color:var(--bad);color:var(--bad)}
+#toast,#dlg{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;padding:16px}#toast{z-index:45;pointer-events:none}#dlg.o,#toast.o{display:flex}#dlg,#toast.b{background:#0b0e12d9}#toast.b{pointer-events:auto}
+.dbx{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:26px 24px 20px;width:min(440px,100%);max-height:90vh;overflow:auto;text-align:center;box-shadow:0 18px 48px #000a;animation:dlgin .16s ease-out}.dbx.t-ok{border-color:#2f5a40}.dbx.t-er{border-color:#6a3a3a}.dbx.t-wr{border-color:#6b5628}
+@keyframes dlgin{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+.dic{width:64px;height:64px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;border:2px solid}.dic svg{display:block}.dic.t-ok{background:#1d3327;color:var(--ok);border-color:var(--ok)}.dic.t-er{background:#3d2222;color:var(--bad);border-color:var(--bad)}.dic.t-wr{width:auto;height:auto;border:0;border-radius:0;background:none;color:var(--warn)}
+.dbx h4{margin:0 0 8px;font:600 20px/1.2 var(--serif);letter-spacing:.02em}.dbx p{margin:0;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere;text-align:center}.dbx textarea{width:100%;min-height:84px;margin-top:14px;resize:vertical;text-align:left}.dbx .dne{color:var(--bad);font-size:12.5px;min-height:18px;margin-top:6px}
+.dbt{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:20px}.dbt .btn{min-width:110px;padding:9px 18px}
+@media(prefers-reduced-motion:reduce){.dbx{animation:none}}
 .lg{max-width:340px;margin:12vh auto}.lg input,.lg select{width:100%;margin:6px 0 12px}.note{background:#3a2f17;color:var(--warn);border-radius:8px;padding:9px 12px;margin:8px 0}
 .ck li{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--c2)}.ck input{width:20px;height:20px}
 #pv{position:fixed;inset:0;background:#0b0e12;z-index:20;display:none;flex-direction:column;padding:12px;gap:8px}#pv.o{display:flex}#pv .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#pv .bar h2{flex:1;min-width:160px}#pv iframe{flex:1;width:100%;border:0;border-radius:8px;background:#fff}#pv label{color:var(--ink);font-size:13px;display:flex;gap:6px;align-items:center}
@@ -38,7 +44,7 @@ tr.sel td{background:#232622}
 @media(max-width:860px){.two{grid-template-columns:1fr}main{padding:10px}.sticky{position:static;max-height:none}}
 @media(prefers-reduced-motion:reduce){#dr{transition:none}}
 </style></head><body>
-<div id="app"></div><div id="dr"></div><div id="toast"></div><div id="pv"></div><div id="md"></div>
+<div id="app"></div><div id="dr"></div><div id="toast"></div><div id="dlg"></div><div id="pv"></div><div id="md"></div>
 <script>
 const API = 'https://n8n-piloto-7a4a.onrender.com/webhook/jefazo-panel';
 const BRAND = 'Luisarte Víveres';
@@ -56,12 +62,47 @@ const CH = { PENDIENTE: 'warn', PARCIAL: 'info', COBRADA: 'ok', ANULADA: 'bad', 
 const chip = (t, c) => `<span class="chip ${c ?? CH[t] ?? ''}">${esc(String(t).replace('_', ' '))}</span>`;
 const S = { tok: ss('jf_t'), rol: ss('jf_r'), view: '', tasa: { v: 0, f: '' }, F: {}, D: {} };
 let timer = null;
-const toast = (t, e) => { const x = $('#toast'); x.textContent = t; x.className = e ? 'e' : ''; x.style.display = 'block'; clearTimeout(x._t); x._t = setTimeout(() => x.style.display = 'none', 3500); };
+/* ---------- avisos y confirmaciones del panel (reemplazan alert/confirm/prompt del navegador) ---------- */
+const DIC = {
+  ok: '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
+  er: '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  wr: '<svg viewBox="0 0 24 24" width="68" height="68" aria-hidden="true"><path d="M12 2.6c.6 0 1.2.3 1.5.9l8.6 15.1c.7 1.2-.2 2.7-1.5 2.7H3.4c-1.3 0-2.2-1.5-1.5-2.7l8.6-15.1c.3-.6.9-.9 1.5-.9z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M12 9v5.2" stroke="#0f1418" stroke-width="2.4" stroke-linecap="round" fill="none"/><circle cx="12" cy="17.4" r="1.4" fill="#0f1418"/></svg>'
+};
+const DTT = { ok: 'Listo', er: 'No se pudo completar', wr: 'Acción restringida' };
+const PERM_RE = /no tienes permiso|^solo (gerencia|administraci[oó]n|almac[eé]n|admin)/i;
+let _dlgPrev = null, _dlgDone = null;
+function dlg(o) {
+  return new Promise(res => {
+    if (_dlgDone) _dlgDone(null);
+    const d = $('#dlg'), tipo = o.tipo || 'ok', prev = document.activeElement;
+    d.innerHTML = `<div class="dbx t-${tipo}" role="alertdialog" aria-modal="true" aria-labelledby="dtt"><div class="dic t-${tipo}">${DIC[tipo]}</div><h4 id="dtt">${esc(o.titulo)}</h4><p>${esc(o.msg)}</p>${o.input ? `<textarea id="din" placeholder="${esc(o.input)}" maxlength="300"></textarea><div class="dne" id="dne"></div>` : ''}<div class="dbt">${o.cancel ? `<button class="btn g2" id="dno">${esc(o.cancel)}</button>` : ''}<button class="btn ${o.danger ? 'd' : ''}" id="dsi">${esc(o.ok || 'Entendido')}</button></div></div>`;
+    d.classList.add('o'); document.body.style.overflow = 'hidden';
+    const fin = v => { if (!_dlgDone) return; _dlgDone = null; d.classList.remove('o'); d.innerHTML = ''; document.body.style.overflow = ''; document.removeEventListener('keydown', key, true); try { prev && prev.focus && prev.focus(); } catch (e) {} res(v); };
+    const acepta = () => { if (o.input) { const v = $('#din').value; if (o.min && v.trim().length < o.min) { $('#dne').textContent = `Escribe al menos ${o.min} caracteres.`; $('#din').focus(); return; } return fin(v); } fin(true); };
+    const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fin(o.input ? null : false); } else if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); e.stopPropagation(); acepta(); } else if (e.key === 'Tab') { const f = [...d.querySelectorAll('textarea,button')]; if (!f.length) return; const i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); } };
+    _dlgDone = fin; document.addEventListener('keydown', key, true);
+    $('#dsi').onclick = acepta; const n = $('#dno'); if (n) n.onclick = () => fin(o.input ? null : false);
+    (o.input ? $('#din') : $('#dsi')).focus();
+  });
+}
+/* await ask() → ask(): true / false */
+const ask = (msg, o = {}) => { const [t, ...r] = String(msg).split('\n'); return dlg({ tipo: 'ok', titulo: o.titulo || 'Confirmar acción', msg: o.titulo ? msg : (r.join('\n').trim() ? msg : msg), ok: o.ok || 'Sí, continuar', cancel: 'Cancelar', danger: /anular|bloquear|baja|quitar|desvincular|reemplazar/i.test(t) }); };
+/* await askText() → askText(): texto o null */
+const askText = (msg, o = {}) => { const m = String(msg), mn = (m.match(/m[ií]n\.?\s*(\d+)/i) || [])[1]; return dlg({ tipo: 'ok', titulo: o.titulo || 'Confirmar acción', msg: m, input: 'Escribe el motivo…', min: Number(mn) || 0, ok: 'Continuar', cancel: 'Cancelar' }); };
+/* toast(texto, 1) → X roja · toast(texto, 2) o restricción por permiso → triángulo amarillo · toast(texto) → check verde */
+const toast = (t, e) => {
+  const x = $('#toast'), tipo = (e && (e === 2 || PERM_RE.test(String(t)) || t === S.permMsg)) ? 'wr' : e ? 'er' : 'ok', txt = String(t ?? '');
+  clearTimeout(x._t); x.className = 'o' + (tipo === 'ok' ? '' : ' b');
+  x.innerHTML = `<div class="dbx t-${tipo}" role="${tipo === 'ok' ? 'status' : 'alertdialog'}" aria-live="polite"><div class="dic t-${tipo}">${DIC[tipo]}</div><h4>${DTT[tipo]}</h4><p>${esc(txt)}</p>${tipo === 'ok' ? '' : '<div class="dbt"><button class="btn" id="tcl">Entendido</button></div>'}</div>`;
+  const cerrar = () => { clearTimeout(x._t); x.className = ''; x.innerHTML = ''; document.removeEventListener('keydown', k, true); };
+  const k = ev => { if (ev.key === 'Escape' || ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); cerrar(); } };
+  if (tipo === 'ok') x._t = setTimeout(cerrar, Math.min(6500, 2200 + txt.length * 35)); else { document.addEventListener('keydown', k, true); $('#tcl').onclick = cerrar; $('#tcl').focus(); }
+};
 async function api(accion, extra = {}) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), 90000);
   try {
     const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: c.signal, body: JSON.stringify({ accion, token: S.tok, ...extra }) });
-    clearTimeout(t); const j = await r.json(); if (j && j.code === 'TOKEN') logout(); return j;
+    clearTimeout(t); const j = await r.json(); if (j && j.code === 'TOKEN') logout(); if (j && j.code === 'PERMISO') S.permMsg = j.error; return j;
   } catch (e) { clearTimeout(t); return { ok: false, code: 'RED', error: 'Sin conexión con el servidor. Reintenta en un momento.' }; }
 }
 const tbl = (heads, rows, attr) => rows.length ? `<div class="w"><table><thead><tr>${heads.map(h => `<th class="${h[1] || ''}">${h[0] || h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr ${r.attr || ''}>${r.c.map((x, i) => `<td class="${heads[i][1] || ''}">${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="m">Sin registros.</p>';
@@ -180,11 +221,11 @@ A.pm = async d => { const mon = $('#pmc').value === 'BS' ? 'BS' : 'USD', m = Num
   if (met === 'Pago móvil' && mon !== 'BS') return toast('El pago móvil se registra en bolívares (Bs).', 1);
   if (['Pago móvil', 'Transferencia'].includes(met) && !bk) return toast('Elige el banco receptor.', 1);
   if (met === 'Pago móvil' && dg.length < 6) return toast('Escribe la referencia del pago móvil (mínimo 6 dígitos).', 1);
-  if (!confirm(`¿Registrar ${mon === 'BS' ? bs(m) : usd(m)} (${met}${bkTxt ? ' · ' + bkTxt : ''}${ref ? ' · ref ' + ref : ''}) en la nota ${d.id}?\n\nSi no cubre el saldo completo queda como abono y el crédito del cliente NO se libera hasta pagar el 100%.`)) return;
+  if (!await ask(`¿Registrar ${mon === 'BS' ? bs(m) : usd(m)} (${met}${bkTxt ? ' · ' + bkTxt : ''}${ref ? ' · ref ' + ref : ''}) en la nota ${d.id}?\n\nSi no cubre el saldo completo queda como abono y el crédito del cliente NO se libera hasta pagar el 100%.`)) return;
   const r = await api('pago_manual', { idNota: d.id, monto: m, metodo: met, bancoReceptor: bk, moneda: mon, referencia: ref });
   r.ok ? (toast(r.cobrada ? 'Nota cobrada al 100%' : `Abono registrado. Saldo pendiente: ${usd(r.saldo)}`), refresh()) : toast(r.error, 1); };
 A.pmfull = d => { const c = $('#pmc').value; $('#pmu').value = c === 'BS' ? Number(d.bs).toFixed(2) : Number(d.usd).toFixed(2); };
-A.anular = async d => { const m = prompt('Motivo de la anulación (obligatorio, mín. 5 caracteres).\nLos productos volverán al inventario y se avisará al cliente:'); if (m === null) return; if (m.trim().length < 5) return toast('Escribe un motivo válido.', 1); if (!confirm(`¿Anular el pedido ${d.id}?\nMotivo: ${m.trim()}${d.ent ? '\n\nEl pedido YA FUE ENTREGADO: confirma que la mercancía regresó al depósito. Se devolverá al inventario.' : ''}\nEsta acción no se puede deshacer.`)) return; const r = await api('anular', { idNota: d.id, motivo: m.trim() }); r.ok ? (toast(r.sinDetalle ? 'Pedido anulado. OJO: no tenía detalle, revisa el stock manualmente.' : 'Pedido anulado y stock devuelto'), refresh()) : toast(r.error, 1); };
+A.anular = async d => { const m = await askText('Motivo de la anulación (obligatorio, mín. 5 caracteres).\nLos productos volverán al inventario y se avisará al cliente:'); if (m === null) return; if (m.trim().length < 5) return toast('Escribe un motivo válido.', 1); if (!await ask(`¿Anular el pedido ${d.id}?\nMotivo: ${m.trim()}${d.ent ? '\n\nEl pedido YA FUE ENTREGADO: confirma que la mercancía regresó al depósito. Se devolverá al inventario.' : ''}\nEsta acción no se puede deshacer.`)) return; const r = await api('anular', { idNota: d.id, motivo: m.trim() }); r.ok ? (toast(r.sinDetalle ? 'Pedido anulado. OJO: no tenía detalle, revisa el stock manualmente.' : 'Pedido anulado y stock devuelto'), refresh()) : toast(r.error, 1); };
 
 A.mclose = () => $('#md').classList.remove('o');
 A.add = async d => {
@@ -194,7 +235,7 @@ A.add = async d => {
   const lst = () => { const q = ($('#mq').value || '').toLowerCase(); $('#ml').innerHTML = tbl([['Producto'], ['Precio', 'r'], ['Stock', 'r'], ['Agregar', 'r']], P.filter(p => !q || (p.nombre + p.sku).toLowerCase().includes(q)).slice(0, 80).map(p => row([esc(p.nombre), usd(p.precio), p.stock, `<input type="number" min="0" max="${p.stock}" step="1" data-sku="${esc(p.sku)}" value="${cart[p.sku] || ''}" style="width:70px">`]))); };
   md.innerHTML = `<div class="bx"><h2>Agregar productos · <span class="mono">${esc(d.id)}</span></h2><p class="m">Se suman a esta nota con su plazo de pago original. Si el producto ya está en la nota, se aumenta su cantidad. Respeta el crédito del cliente y vuelve a pasar por Almacén.</p><div class="f"><input id="mq" placeholder="Buscar producto"><b id="mt" style="margin-left:auto"></b></div><div id="ml"></div><div class="f" style="margin-top:12px"><button class="btn" id="mok">Confirmar</button><button class="btn g2" data-a="mclose">Cancelar</button></div></div>`; md.classList.add('o');
   $('#mq').addEventListener('input', lst); $('#ml').addEventListener('input', e => { const s = e.target.dataset.sku; if (!s) return; const q = Math.floor(Number(e.target.value)); q > 0 ? cart[s] = q : delete cart[s]; sum(); }); lst();
-  $('#mok').onclick = async () => { const [n, s] = sum(); if (!n) return toast('Elige al menos un producto.', 1); if (!confirm(`¿Agregar ${n} producto(s) por ${usd(s)} (más prestación de servicio) a la nota ${d.id}?`)) return; $('#mok').disabled = true; const items = Object.entries(cart).map(([sku, cant]) => ({ sku, cant })); const x = await api('nota_agregar', { idNota: d.id, items, requestId: rid }); $('#mok').disabled = false; if (!x.ok) return toast(x.error, 1); A.mclose(); toast('Productos agregados. Nuevo total ' + usd(x.total)); refresh(); };
+  $('#mok').onclick = async () => { const [n, s] = sum(); if (!n) return toast('Elige al menos un producto.', 1); if (!await ask(`¿Agregar ${n} producto(s) por ${usd(s)} (más prestación de servicio) a la nota ${d.id}?`)) return; $('#mok').disabled = true; const items = Object.entries(cart).map(([sku, cant]) => ({ sku, cant })); const x = await api('nota_agregar', { idNota: d.id, items, requestId: rid }); $('#mok').disabled = false; if (!x.ok) return toast(x.error, 1); A.mclose(); toast('Productos agregados. Nuevo total ' + usd(x.total)); refresh(); };
 };
 
 /* ---------- Editar pedido (cantidades, quitar productos, retiro <-> delivery) ---------- */
@@ -246,7 +287,7 @@ A.edit = async d => {
     if (!df.length && !cambioEntrega) return toast('No hay cambios que guardar.', 1);
     if (motivo.length < 5) return toast('Escribe el motivo del cambio (mín. 5 caracteres).', 1);
     const msg = [`¿Guardar los cambios en la nota ${p.id}?`, '', ...df.map(x => `• ${nom(x.k)}: ${x.a} → ${x.b}`), cambioEntrega ? `• Entrega: ${c.mod === 'DELIVERY' ? 'Delivery' : 'Retiro en depósito'}` : '', `Total: ${usd(p.total)} → ${usd(c.tot)}`, 'El inventario se actualiza ahora mismo.'].filter(x => x !== '').join('\n');
-    if (!confirm(msg)) return;
+    if (!await ask(msg)) return;
     const b = $('#eok'); b.disabled = true;
     const items = Object.entries(cart).filter(([, q]) => q > 0).map(([sku, cant]) => ({ sku, cant }));
     const x = await api('nota_modificar', { idNota: p.id, items, modalidad: c.mod, zonaId: c.mod === 'DELIVERY' ? c.zid : '', direccion: c.mod === 'DELIVERY' ? dir : '', motivo, requestId: rid });
@@ -257,7 +298,7 @@ A.edit = async d => {
 
 A.cest = async d => {
   const c = S.D.cli.find(x => x.id === d.id); if (!c || c._busy) return; const nuevo = c.estado === 'ACTIVO' ? 'BLOQUEADO' : 'ACTIVO';
-  if (!confirm(nuevo === 'BLOQUEADO' ? `¿Bloquear a ${c.nombre}?\n\nNo podrá hacer pedidos nuevos. Sí podrá vincularse, pagar sus notas pendientes y consultar su crédito desde el bot.` : `¿Activar a ${c.nombre}?\n\nPodrá volver a hacer pedidos desde el bot.`)) return;
+  if (!await ask(nuevo === 'BLOQUEADO' ? `¿Bloquear a ${c.nombre}?\n\nNo podrá hacer pedidos nuevos. Sí podrá vincularse, pagar sus notas pendientes y consultar su crédito desde el bot.` : `¿Activar a ${c.nombre}?\n\nPodrá volver a hacer pedidos desde el bot.`)) return;
   c._busy = true; const r = await api('cliente_estado', { idCliente: c.id, estado: nuevo }); c._busy = false;
   if (!r.ok) return toast(r.error, 1); c.estado = nuevo; if (S.view === 'clientes') draw.clientes(); toast(`${c.nombre}: ${nuevo === 'ACTIVO' ? 'activado' : 'bloqueado'}`);
 };
@@ -268,8 +309,8 @@ V.almacen = async () => { const r = await api('almacen'); if (!r.ok) return bad(
 /* ---------- Pagos ---------- */
 V.pagos = async () => { const r = await api('pagos'); if (!r.ok) return bad(r); setTasa(r); S.D.pagos = r.pagos; return `<div class="f"><select data-f="gs"><option value="">Todos</option>${opts(['PENDIENTE', 'CONFIRMADO', 'RECHAZADO', 'REEMBOLSO'].map(x => [x, x]), S.F.gs || 'PENDIENTE')}</select></div><div class="card" id="t"></div>`; };
 draw.pagos = () => { const f = S.F.gs === undefined ? 'PENDIENTE' : S.F.gs; $('#t').innerHTML = tbl([['Fecha'], ['Cliente'], ['Nota'], ['Bs', 'r'], ['USD', 'r'], ['Tasa', 'r'], ['Bancos'], ['Ref.'], ['Estado'], ['']], S.D.pagos.filter(p => !f || p.estado === f).map(p => row([esc(p.fecha), esc(p.cliente), `<a href="#" class="mono" data-a="open" data-id="${esc(p.idNota)}" style="color:var(--info)">${esc(p.idNota.slice(4, 12))}</a>`, p.bs ? bs(p.bs) : '—', usd(p.usd), p.tasa ? p.tasa.toFixed(2) : '—', esc(p.bancoE) + (p.bancoR ? '<br>→ ' + esc(p.bancoR) : ''), esc(p.ref), chip(p.estado) + (p.obs ? `<div class="m">${esc(p.obs)}</div>` : ''), p.estado === 'PENDIENTE' && S.rol === 'G' ? `<button class="btn s" data-a="conf" data-id="${esc(p.id)}">Confirmar</button> <button class="btn s d" data-a="rech" data-id="${esc(p.id)}">Rechazar</button>` : '']))); };
-A.conf = async d => { const p = S.D.pagos.find(x => x.id === d.id); if (!confirm(`¿Confirmas que recibiste ${bs(p.bs)} (ref ${p.ref}) en tu banco?`)) return; const r = await api('pago_confirmar', { idPago: d.id }); r.ok ? (toast(r.cobrada ? 'Pago confirmado · nota cobrada al 100%' : 'Pago confirmado'), go('pagos')) : toast(r.error, 1); };
-A.rech = async d => { const m = prompt('Motivo del rechazo (lo verá el cliente):'); if (!m) return; const r = await api('pago_rechazar', { idPago: d.id, motivo: m }); r.ok ? (toast('Pago rechazado'), go('pagos')) : toast(r.error, 1); };
+A.conf = async d => { const p = S.D.pagos.find(x => x.id === d.id); if (!await ask(`¿Confirmas que recibiste ${bs(p.bs)} (ref ${p.ref}) en tu banco?`)) return; const r = await api('pago_confirmar', { idPago: d.id }); r.ok ? (toast(r.cobrada ? 'Pago confirmado · nota cobrada al 100%' : 'Pago confirmado'), go('pagos')) : toast(r.error, 1); };
+A.rech = async d => { const m = await askText('Motivo del rechazo (lo verá el cliente):'); if (!m) return; const r = await api('pago_rechazar', { idPago: d.id, motivo: m }); r.ok ? (toast('Pago rechazado'), go('pagos')) : toast(r.error, 1); };
 
 /* ---------- Nuevo pedido ---------- */
 let NP = null;
@@ -317,7 +358,7 @@ draw.nuevo = () => {
   lst(); det(); tot();
 };
 A.npdel = d => { delete NP.cart[d.sku]; NP.ui.sync(d.sku); NP.ui.det(); NP.ui.tot(); };
-A.npvaciar = () => { if (!Object.keys(NP.cart).length || !confirm('¿Quitar todos los productos seleccionados?')) return; NP.cart = {}; NP.ui.lst(); NP.ui.det(); NP.ui.tot(); };
+A.npvaciar = async () => { if (!Object.keys(NP.cart).length || !await ask('¿Quitar todos los productos seleccionados?')) return; NP.cart = {}; NP.ui.lst(); NP.ui.det(); NP.ui.tot(); };
 let LASTNOTA = '';
 A.nplast = () => { if (LASTNOTA) A.nota({ id: LASTNOTA }); };
 A.npsend = async () => { const items = Object.entries(NP.cart).map(([sku, cant]) => ({ sku, cant })); const m = $('#nm').value; if (!$('#nc').value) return toast('Busca y elige el cliente.', 1); if (!items.length) return toast('Elige al menos un producto.', 1);
@@ -339,7 +380,7 @@ A.rep = () => go('reportes');
 A.csv = () => { const r = S.D.rep; csv(`reporte_${S.F.rd}_${S.F.rh}.csv`, ['Nota', 'FechaCobro', 'Cliente', 'Vendedor', 'Repartidor', 'BaseComision', 'Comision', 'Delivery', 'Prestacion', 'Alquiler', 'LiqComision', 'LiqDelivery', 'LiqPrestacion', 'LiqAlquiler'], r.filas.map(f => [f.id, f.fechaCobro, f.cliente, f.vendedor, f.repartidor, f.baseComision, f.comision, f.delivery, f.prestacion, f.alquiler, f.liq.c, f.liq.d, f.liq.p, f.liq.a])); };
 A.liq = async d => { const f = S.D.rep.filas, key = { COMISION: ['c', 'comision', 'idVendedor'], DELIVERY: ['d', 'delivery', 'idRepartidor'], PRESTACION: ['p', 'prestacion'], ALQUILER: ['a', 'alquiler'] }[d.t];
   const sel = f.filter(x => !x.liq[key[0]] && x[key[1]] > 0 && (!d.k || x[key[2]] === d.k) && (d.t !== 'DELIVERY' || x.idRepartidor)); if (!sel.length) return toast('No hay notas pendientes de liquidar.', 1);
-  const tot = sel.reduce((a, x) => a + x[key[1]], 0); if (!confirm(`¿Liquidar ${d.t} de ${sel.length} notas por ${usd(tot)}?`)) return;
+  const tot = sel.reduce((a, x) => a + x[key[1]], 0); if (!await ask(`¿Liquidar ${d.t} de ${sel.length} notas por ${usd(tot)}?`)) return;
   const r = await api('liquidar', { tipo: d.t, idNotas: sel.map(x => x.id) }); r.ok ? (toast('Liquidación ' + r.id + ' registrada'), go('reportes')) : toast(r.error, 1); };
 
 /* ---------- Inventario, clientes, repartidores, ajustes, actividad ---------- */
@@ -382,7 +423,7 @@ draw.inv_compras = () => {
   bind('#cpok', 'click', async () => {
     const items = Object.entries(C.items).filter(([, v]) => v.q > 0).map(([sku, v]) => ({ sku, cant: v.q, costo: v.c === '' || v.c == null ? null : v.c })), prov = ($('#cpv').value || '').trim();
     if (prov.length < 2) return toast('Escribe el proveedor.', 1); if (!items.length) return toast('Agrega al menos un producto con cantidad.', 1);
-    const t = tot(); if (!confirm(`¿Registrar la entrada de ${t.n} producto(s) · ${t.u} unidades de ${prov}?\n\nEl stock se suma ahora mismo.`)) return;
+    const t = tot(); if (!await ask(`¿Registrar la entrada de ${t.n} producto(s) · ${t.u} unidades de ${prov}?\n\nEl stock se suma ahora mismo.`)) return;
     const b = $('#cpok'); b.disabled = true; const x = await api('compra_registrar', { proveedor: prov, documento: ($('#cpd').value || '').trim(), fechaDoc: $('#cpf').value, obs: ($('#cpo').value || '').trim(), items, requestId: C.rid }); b.disabled = false;
     if (!x.ok) return toast(x.error, 1);
     S.cp = { items: {}, rid: uuid(), prov: '', doc: '', fecha: '', obs: '' }; toast(`Entrada registrada: ${x.unidades} unidades sumadas al inventario`); go('inventario');
@@ -393,8 +434,8 @@ draw.inv_compras = () => {
   $('#cph2').innerHTML = tbl([['Fecha'], ['Proveedor / documento'], ['Productos'], ['Unidades', 'r'], ['Costo', 'r'], ['']], L.map(c => row([esc(c.fecha) + `<div class="m">${esc(c.id)}</div>`, esc(c.proveedor) + (c.doc ? `<div class="m">Doc: ${esc(c.doc)}${c.fechaDoc ? ' · ' + esc(c.fechaDoc) : ''}</div>` : '') + (c.obs ? `<div class="m">${esc(c.obs)}</div>` : ''), c.lineas.slice(0, 3).map(l => `${esc(l.producto)} ×${l.cant}`).join('<br>') + (c.lineas.length > 3 ? `<div class="m">+${c.lineas.length - 3} más</div>` : ''), c.unidades, c.hayCosto ? usd(c.costo) : '—', c.estado === 'ANULADA' ? chip('ANULADA', 'bad') : G ? `<button class="btn s g2" data-a="canular" data-id="${esc(c.id)}">Anular</button>` : chip('registrada', 'ok')])));
 };
 A.canular = async d => {
-  const m = prompt('Motivo de la anulación (mín. 5 caracteres).\nSe restan del inventario las cantidades de esta entrada:'); if (m === null) return; if (m.trim().length < 5) return toast('Escribe un motivo válido.', 1);
-  if (!confirm('¿Anular la entrada ' + d.id + '? El stock se descuenta ahora mismo. No se puede deshacer.')) return;
+  const m = await askText('Motivo de la anulación (mín. 5 caracteres).\nSe restan del inventario las cantidades de esta entrada:'); if (m === null) return; if (m.trim().length < 5) return toast('Escribe un motivo válido.', 1);
+  if (!await ask('¿Anular la entrada ' + d.id + '? El stock se descuenta ahora mismo. No se puede deshacer.')) return;
   const r = await api('compra_anular', { idCompra: d.id, motivo: m.trim() }); r.ok ? (toast('Entrada anulada'), go('inventario')) : toast(r.error, 1);
 };
 V.clientes = async () => { const r = await api('clientes'); if (!r.ok) return bad(r); S.D.cli = r.clientes; S.D.vend = r.vendedores || [];
@@ -425,7 +466,7 @@ A.desv = d => {
   const c = S.D.cli.find(x => x.id === d.id), md = $('#md'); if (!c) return;
   md.innerHTML = `<div class="bx"><h2>Desvincular teléfono</h2><p><b>${esc(c.nombre)}</b><br><span class="m">${esc(c.telefono || 'sin teléfono')} · ${c.telegram ? 'Telegram vinculado' : 'sin Telegram vinculado'}</span></p>${c.notasAbiertas ? `<div class="note">Tiene ${c.notasAbiertas} nota(s) pendientes (${usd(c.porPagar)}). Si es baja, el cobro será presencial. Si es cambio, los avisos y la cuenta llegarán al número nuevo cuando se vincule.</div>` : ''}<div class="f"><label><input type="radio" name="dm" value="CAMBIO" checked> Cambio de número (cambio, pérdida o traspaso a otra persona)</label></div><div class="f"><label><input type="radio" name="dm" value="BAJA"> Baja o desuso (se elimina el número; se conservan los datos)</label></div><div class="f" id="dn"><input id="dtel" inputmode="tel" placeholder="Número nuevo (ej. 04141234567)" style="width:100%"></div><p class="m">Con cambio, la persona escribe /start al bot, da su cédula y comparte su número para confirmarlo. El cliente sigue ACTIVO.</p><div class="f"><button class="btn d" id="dok">Desvincular</button><button class="btn g2" data-a="mclose">Cancelar</button></div></div>`; md.classList.add('o');
   const modo = () => md.querySelector('[name=dm]:checked').value; md.querySelectorAll('[name=dm]').forEach(x => x.onchange = () => { $('#dn').style.display = modo() === 'CAMBIO' ? '' : 'none'; });
-  $('#dok').onclick = async () => { const m = modo(); if (!confirm(m === 'BAJA' ? `¿Dar de baja el teléfono de ${c.nombre}? Se eliminará el número y el vínculo de Telegram.` : `¿Reemplazar el número de ${c.nombre} y desvincular su Telegram actual?`)) return; const r = await api('cliente_desvincular', { idCliente: c.id, modo: m, telefonoNuevo: $('#dtel').value }); if (!r.ok) return toast(r.error, 1); A.mclose(); toast('Teléfono desvinculado'); go('clientes'); };
+  $('#dok').onclick = async () => { const m = modo(); if (!await ask(m === 'BAJA' ? `¿Dar de baja el teléfono de ${c.nombre}? Se eliminará el número y el vínculo de Telegram.` : `¿Reemplazar el número de ${c.nombre} y desvincular su Telegram actual?`)) return; const r = await api('cliente_desvincular', { idCliente: c.id, modo: m, telefonoNuevo: $('#dtel').value }); if (!r.ok) return toast(r.error, 1); A.mclose(); toast('Teléfono desvinculado'); go('clientes'); };
 };
 V.equipo = async () => { const r = await api('repartidores'); if (!r.ok) return bad(r); return `<div class="card"><h3 style="margin-top:0">Repartidores</h3>${tbl([['Nombre'], ['Teléfono'], ['Estado'], ['']], r.repartidores.map(x => row([`<input data-k="n" value="${esc(x.nombre)}">`, `<input data-k="t" value="${esc(x.telefono)}">`, `<select data-k="e">${opts([['ACTIVO', 'Activo'], ['INACTIVO', 'Inactivo']], x.estado)}</select>`, `<button class="btn s" data-a="rsave" data-id="${esc(x.id)}">Guardar</button>`], `data-rid="${esc(x.id)}"`)))}<h3>Agregar</h3><div class="f"><input id="rn" placeholder="Nombre"><input id="rt" placeholder="Teléfono"><button class="btn s" data-a="rnew">Agregar</button></div></div>`; };
 A.rsave = async d => { const tr = document.querySelector(`tr[data-rid="${CSS.escape(d.id)}"]`), g = k => tr.querySelector(`[data-k=${k}]`).value; const r = await api('repartidor_guardar', { id: d.id, nombre: g('n'), telefono: g('t'), estado: g('e') }); r.ok ? toast('Guardado') : toast(r.error, 1); };
