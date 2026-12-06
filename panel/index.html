@@ -121,7 +121,7 @@ const NAV = { resumen: 'Resumen', pedidos: 'Pedidos', almacen: 'Almacén', pagos
 const VIEWS = { G: Object.keys(NAV), A: ['resumen', 'pedidos', 'almacen', 'pagos', 'nuevo', 'inventario', 'clientes', 'equipo'], L: ['almacen'] };
 const CH = { PENDIENTE: 'warn', PARCIAL: 'info', COBRADA: 'ok', ANULADA: 'bad', CONFIRMADO: 'ok', RECHAZADO: 'bad', REEMBOLSO: 'bad', POR_PREPARAR: 'warn', PREPARANDO: 'info', LISTO: 'ok', ENTREGADO: '' };
 const chip = (t, c) => `<span class="chip ${c ?? CH[t] ?? ''}">${esc(String(t).replace('_', ' '))}</span>`;
-const S = { tok: ss('jf_t'), rol: ss('jf_r'), view: '', tasa: { v: 0, f: '' }, F: {}, D: {} };
+const S = { tok: ss('jf_t'), rol: ss('jf_r'), usu: ss('jf_u'), view: '', tasa: { v: 0, f: '' }, F: {}, D: {} };
 let timer = null;
 /* ---------- avisos y confirmaciones del panel (reemplazan alert/confirm/prompt del navegador) ---------- */
 const DIC = {
@@ -175,9 +175,9 @@ const opts = (list, cur) => list.map(([v, t]) => `<option value="${esc(v)}" ${St
 const csv = (name, heads, rows) => { const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"'; const t = [heads.map(q).join(','), ...rows.map(r => r.map(q).join(','))].join('\r\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + t], { type: 'text/csv' })); a.download = name; a.click(); };
 
 /* ---------- sesión ---------- */
-function logout() { S.tok = ''; S.rol = ''; sset('jf_t', ''); sset('jf_r', ''); clearInterval(timer); drawLogin(); }
+function logout() { S.tok = ''; S.rol = ''; S.usu = ''; sset('jf_t', ''); sset('jf_r', ''); sset('jf_u', ''); clearInterval(timer); drawLogin(); }
 function drawLogin(msg) {
-  $('#app').innerHTML = `<div class="card lg"><img class="lgl" src="${LOGO_FULL}" alt="${BRAND}"><p class="m" style="text-align:center;margin:0 0 14px">Panel operativo</p>${msg ? `<div class="note">${esc(msg)}</div>` : ''}<label>Acceso</label><select id="lr"><option value="GERENCIA">Gerencia</option><option value="ADMIN">Administración</option><option value="ALMACEN">Almacén</option></select><label>Clave</label><input id="lp" type="password" autocomplete="current-password"><button class="btn" data-a="login" style="width:100%">Entrar</button><p class="m" id="ls"></p></div>`;
+  $('#app').innerHTML = `<div class="card lg"><img class="lgl" src="${LOGO_FULL}" alt="${BRAND}"><p class="m" style="text-align:center;margin:0 0 14px">Panel operativo</p>${msg ? `<div class="note">${esc(msg)}</div>` : ''}<label>Acceso</label><select id="lr"><option value="GERENCIA">Gerencia</option><option value="ADMIN">Administración</option><option value="ALMACEN">Almacén</option><option value="SOPORTE">Soporte</option></select><label>Clave</label><input id="lp" type="password" autocomplete="current-password"><button class="btn" data-a="login" style="width:100%">Entrar</button><p class="m" id="ls"></p></div>`;
   $('#lp').addEventListener('keydown', e => { if (e.key === 'Enter') A.login(); });
 }
 const A = {};
@@ -190,11 +190,11 @@ A.login = async () => {
   const b = $('[data-a=login]'); b.disabled = true; $('#ls').textContent = 'Conectando… (si el servidor estaba dormido puede tardar hasta un minuto)';
   const r = await api('login', { rol: $('#lr').value, clave: $('#lp').value });
   if (!r.ok) { b.disabled = false; $('#ls').textContent = r.error || 'No se pudo iniciar sesión.'; return; }
-  S.tok = r.token; S.rol = r.rol; sset('jf_t', r.token); sset('jf_r', r.rol); S.F = {}; shell();
+  S.tok = r.token; S.rol = r.rol; S.usu = r.usuario || ''; sset('jf_t', r.token); sset('jf_r', r.rol); sset('jf_u', S.usu); S.F = {}; shell();
 };
 function shell() {
   const vs = VIEWS[S.rol] || [];
-  $('#app').innerHTML = `<div class="top"><header><div class="brand"><img src="${LOGO_MONO}" alt=""><div><b>Luisarte</b><small>Víveres</small></div></div><span class="chip info">${ROLES[S.rol]}</span><span class="sp"></span>${S.rol !== 'L' ? `<span id="tb"></span>` : ''}<span class="dens" role="group" aria-label="Densidad de las tablas"><span class="m">Densidad</span>${DENS.map(([k, t]) => `<button class="btn s g2" data-a="den" data-d="${k}" aria-pressed="false">${t}</button>`).join('')}</span><button class="btn g2 s" data-a="logout">Salir</button></header><nav>${vs.map(v => `<button data-a="nav" data-v="${v}">${NAV[v]}</button>`).join('')}</nav></div><main id="mn"></main>`;
+  $('#app').innerHTML = `<div class="top"><header><div class="brand"><img src="${LOGO_MONO}" alt=""><div><b>Luisarte</b><small>Víveres</small></div></div><span class="chip info">${S.usu === 'SOPORTE' ? 'Soporte' : ROLES[S.rol]}</span><span class="sp"></span>${S.rol !== 'L' ? `<span id="tb"></span>` : ''}<span class="dens" role="group" aria-label="Densidad de las tablas"><span class="m">Densidad</span>${DENS.map(([k, t]) => `<button class="btn s g2" data-a="den" data-d="${k}" aria-pressed="false">${t}</button>`).join('')}</span><button class="btn g2 s" data-a="logout">Salir</button></header><nav>${vs.map(v => `<button data-a="nav" data-v="${v}">${NAV[v]}</button>`).join('')}</nav></div><main id="mn"></main>`;
   const tp = document.querySelector('.top'), sync = () => document.documentElement.style.setProperty('--hdr-h', tp.offsetHeight + 'px'); sync(); if (window.ResizeObserver) new ResizeObserver(sync).observe(tp); setDen(getDen());
   if (S.rol !== 'L') tasaBox();
   go(vs[0]);
