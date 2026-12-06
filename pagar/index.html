@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>Jefazo Bodega - Pagar</title>
+<title>Jefazo Bodega - Pagar</title><!-- build pagar v2.1 -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{--bg:var(--tg-theme-bg-color,#ffffff);--fg:var(--tg-theme-text-color,#1a1a1a);--hint:var(--tg-theme-hint-color,#6b7280);--btn:var(--tg-theme-button-color,#1d6fd6);--btnfg:var(--tg-theme-button-text-color,#ffffff);--card:var(--tg-theme-secondary-bg-color,#f3f4f6);--line:rgba(127,127,127,.25);--ok:#1a8f4c;--bad:#d64545;--warn:#b7791f}
@@ -32,11 +32,14 @@ input[readonly]{opacity:.7}
 <script>
 // ====== CONFIGURACIÓN ======
 const API_URL = 'https://n8n-piloto-7a4a.onrender.com/webhook/jefazo-panel';
+// Datos de cobro por Pago móvil: iguales para TODOS los bancos receptores (se usan siempre estos).
+const DATOS_COBRO = { cedula: 'V-16253353', telefono: '0424-8248295' };
 // ===========================
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
 const $app = document.getElementById('app');
 const NOTA_URL = new URLSearchParams(location.search).get('n') || '';
+const limpio = v => { const s = String(v == null ? '' : v).trim(); return /^(null|undefined|nan)$/i.test(s) ? '' : s; };
 const usd = n => '$' + (Math.round((Number(n) + Number.EPSILON) * 100) / 100).toFixed(2);
 const bs = n => 'Bs ' + (Math.round((Number(n) + Number.EPSILON) * 100) / 100).toFixed(2);
 const el = (tag, props = {}, ...kids) => {
@@ -45,7 +48,7 @@ const el = (tag, props = {}, ...kids) => {
   for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(c));
   return e;
 };
-const screen = (...k) => { $app.replaceChildren(...k); window.scrollTo(0, 0); };
+const screen = (...k) => { $app.replaceChildren(...k.filter(x => x != null && x !== false)); window.scrollTo(0, 0); };
 const message = (t, x, b) => screen(el('div', { class: 'center' }, el('h2', { text: t }), el('div', { class: 'hint', text: x }), b || null));
 const loading = t => screen(el('div', { class: 'center' }, el('div', { class: 'spin' }), el('div', { class: 'hint', text: t })));
 async function api(accion, extra = {}) {
@@ -91,12 +94,12 @@ function form(n) {
   const showDatos = () => {
     const b = D.receptores.find(x => x.codigo === S.br); if (!b) { datos.style.display = 'none'; return; }
     const line = (k, v) => v ? el('div', { class: 'row' }, el('span', { class: 'hint', text: k }), el('span', {}, v, el('button', { class: 'copy', text: 'Copiar', onclick: () => { try { navigator.clipboard.writeText(v); } catch (e) {} } }))) : null;
-    datos.replaceChildren(el('b', { text: 'Paga por Pago móvil a:' }), line('Banco', `${b.codigo} - ${b.banco}`), line('Cédula/RIF', b.cedula), line('Teléfono', b.telefono), line('Titular', b.titular));
+    datos.replaceChildren(...[el('b', { text: 'Paga por Pago móvil a:' }), line('Banco', `${b.codigo} - ${b.banco}`), line('Cédula/RIF', DATOS_COBRO.cedula), line('Teléfono', DATOS_COBRO.telefono), line('Titular', limpio(b.titular))].filter(Boolean));
     datos.style.display = 'block';
   };
   const ref = el('input', { type: 'text', inputmode: 'numeric', maxlength: String(D.digitosRef), placeholder: `Últimos ${D.digitosRef} dígitos` });
   const monto = el('input', { type: 'text', inputmode: 'decimal', value: S.monto, readonly: true, placeholder: 'Monto que vas a abonar (Bs)' });
-  const bT = el('button', { class: 'on', text: 'Pagar todo', onclick: () => setModo('total') }), bA = el('button', { text: 'Abonar una parte', onclick: () => setModo('abono') });
+  const bT = el('button', { class: 'on', text: 'Pagar todo', onclick: () => setModo('total') }), bA = el('button', { text: 'Abonar', onclick: () => setModo('abono') });
   const aviso = el('div', { class: 'note', style: 'display:none', text: 'Puedes pagar el pedido en partes. Tu crédito disponible no se libera hasta que el pedido quede pagado al 100 %.' });
   const rest = el('div', { class: 'hint' });
   const eq = el('div', { class: 'hint' }), err = el('div', { class: 'err' });
