@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>Jefazo Bodega - Pedidos</title>
+<title>Jefazo Bodega - Pedidos</title><!-- build catalogo v2.1 -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{
@@ -241,13 +241,13 @@ function renderCheckout() {
   }
   const sub = subtotal(), del = delivery(), pre = prestacion(), tot = total(), c = d.cliente;
   const usado = creditoUsado(), disp = c.saldo - usado;
-  body.append(el('h2', { text: 'Resumen' }),
+  body.append(...[el('h2', { text: 'Resumen' }),
     el('div', { class: 'row' }, el('span', { text: 'Mercancía' }), el('span', { text: money(sub) })),
     el('div', { class: 'row' }, el('span', { text: 'Delivery' }), el('span', { text: money(del) })),
     el('div', { class: 'row' }, el('span', { text: d.prestacionPct > 0 ? `Prestación de servicio (${Math.round(d.prestacionPct * 100)}%)` : 'Prestación de servicio (exonerada)' }), el('span', { text: money(pre) })),
     el('div', { class: 'row total' }, el('span', { text: 'Total' }), el('span', { text: money(tot) })),
-    d.primera ? el('div', { class: 'note', text: 'Primera compra: cuando la pagues se libera tu cupo completo para comprar lo que quieras.' }) : '',
-    el('div', { class: 'note', text: `Tu crédito solo aplica a la mercancía. Disponible: ${money(c.saldo)} → quedaría ${money(Math.max(0, disp))}.` }));
+    d.primera ? el('div', { class: 'note', text: 'Primera compra: cuando la pagues se libera tu cupo completo para comprar lo que quieras.' })  : null,
+    el('div', { class: 'note', text: `Tu crédito solo aplica a la mercancía. Disponible: ${money(c.saldo)} → quedaría ${money(Math.max(0, disp))}.` })].filter(x => x != null && x !== false && x !== ''));
   const err = el('div', { class: 'err', id: 'err' }); body.append(err);
   const send = el('button', { class: 'btn', id: 'send', text: `Confirmar pedido · ${money(tot)}`, onclick: submit });
   const back = el('button', { class: 'btn ghost', style: 'margin-top:8px', text: '← Seguir agregando productos', onclick: renderCatalog });
