@@ -121,7 +121,7 @@ function pstate() {
 }
 const nCart = () => Object.values(S.cart).reduce((a, b) => a + b, 0);
 
-function screen(...kids) { $app.replaceChildren(...kids); document.body.style.paddingBottom = $app.querySelector('.cartbar') ? ($app.querySelector('.cartbar').offsetHeight + 16) + 'px' : '16px'; window.scrollTo(0, 0); }
+function screen(...kids) { $app.replaceChildren(...kids.filter(k => k != null && k !== false)); document.body.style.paddingBottom = $app.querySelector('.cartbar') ? ($app.querySelector('.cartbar').offsetHeight + 16) + 'px' : '16px'; window.scrollTo(0, 0); }
 function message(title, text, btn) {
   screen(el('div', { class: 'center' }, el('h2', { text: title }), el('div', { class: 'note', text }), btn || null));
 }
@@ -246,7 +246,7 @@ function renderCheckout() {
     el('div', { class: 'row' }, el('span', { text: 'Delivery' }), el('span', { text: money(del) })),
     el('div', { class: 'row' }, el('span', { text: d.prestacionPct > 0 ? `Prestación de servicio (${Math.round(d.prestacionPct * 100)}%)` : 'Prestación de servicio (exonerada)' }), el('span', { text: money(pre) })),
     el('div', { class: 'row total' }, el('span', { text: 'Total' }), el('span', { text: money(tot) })),
-    d.primera ? el('div', { class: 'note', text: 'Primera compra: cuando la pagues se libera tu cupo completo para comprar lo que quieras.' }) : null,
+    d.primera ? el('div', { class: 'note', text: 'Primera compra: cuando la pagues se libera tu cupo completo para comprar lo que quieras.' }) : '',
     el('div', { class: 'note', text: `Tu crédito solo aplica a la mercancía. Disponible: ${money(c.saldo)} → quedaría ${money(Math.max(0, disp))}.` }));
   const err = el('div', { class: 'err', id: 'err' }); body.append(err);
   const send = el('button', { class: 'btn', id: 'send', text: `Confirmar pedido · ${money(tot)}`, onclick: submit });
