@@ -43,6 +43,63 @@ tr.sel td{background:#232622}
 .cl{position:absolute;left:0;right:0;top:100%;margin-top:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;max-height:320px;overflow:auto;z-index:8;box-shadow:0 8px 24px #0008}.cl div{padding:8px 12px;cursor:pointer;border-bottom:1px solid var(--c2)}.cl div:last-child{border-bottom:0}.cl div:hover,.cl div.hi{background:var(--c2)}.cl div.off{opacity:.55;cursor:not-allowed}.cl .m{font-size:12.5px}input.okc{border-color:var(--ok)}
 @media(max-width:860px){.two{grid-template-columns:1fr}main{padding:10px}.sticky{position:static;max-height:none}}
 @media(prefers-reduced-motion:reduce){#dr{transition:none}}
+
+/* ===== Vista compacta · encabezado marfil · barra superior fija ===== */
+:root{--py:5px;--mut:#a2abb6;--ok:#6fc48b;--warn:#e0b45a;--bad:#e48a8a;--info:#7fb0e6;--ivo:#f3eee0;--ink2:#c3cad2;--hdr-h:96px}
+body[data-den=comoda]{--py:9px}body[data-den=ultra]{--py:2px}
+.top{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line)}
+header{position:static;padding:8px 16px;border-bottom:1px solid var(--line)}
+.top nav{padding:5px 12px;border-bottom:0}.top nav button{padding:6px 14px}
+.dens{display:flex;align-items:center;gap:4px;margin-right:6px}.dens .m{font-size:12.5px;margin-right:2px}.dens .btn.on{background:var(--acc);color:var(--on);border-color:var(--acc)}
+.sticky{top:calc(var(--hdr-h) + 12px);max-height:calc(100vh - var(--hdr-h) - 28px)}
+table{font-size:14px}
+th{background:var(--acc);color:var(--on);font-weight:600;font-size:12.5px;letter-spacing:.03em;text-transform:uppercase;padding:6px 10px;height:30px;border-bottom:0}
+td{padding:var(--py) 10px;border-bottom:1px solid #232b35;color:var(--ink2)}
+.w td:first-child{color:var(--ivo);font-weight:600}
+td .m{font-size:12.5px;font-weight:400;color:var(--mut)}
+tbody tr:hover td{background:#1c232c}
+.kd{color:var(--ivo);font-weight:600}
+.sa-w{color:var(--warn)}.sa-b{color:var(--bad)}
+tr.lo td{background:#241f14}
+.fr th{background:#1a2028;color:var(--ink);text-transform:none;letter-spacing:0;font-weight:400;height:auto;padding:5px 10px 8px}
+.chip{display:inline-flex;align-items:center;gap:5px;font-weight:600;padding:1px 9px}
+.chip:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.cp{display:flex;gap:4px 6px;flex-wrap:wrap;align-items:center}
+td input,td select{padding:3px 6px;font-weight:600;color:var(--ivo)}
+td input[type=checkbox]{width:18px;height:18px}
+td .btn.s{padding:3px 10px}
+.tf{display:flex;justify-content:space-between;gap:12px;padding:8px 10px 2px;color:var(--mut);font-size:13px}.tf b{color:var(--ivo);font-weight:600}
+td[data-l=""]::before{content:none!important}
+.fr .cp select{flex:1 1 0;min-width:96px;width:auto}
+td.r input{text-align:right}
+@media(max-width:700px){
+.top{display:contents}
+.top nav{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line)}
+}
+@media(min-width:861px){
+.w{overflow:visible}
+main thead th{position:sticky;top:var(--hdr-h);z-index:3;box-shadow:0 1px 0 var(--line)}
+main thead tr.fr th{top:calc(var(--hdr-h) + 30px)}
+.sticky thead th{top:0}
+}
+@media(max-width:860px){.sticky{max-height:none}}
+@media(max-width:700px){
+body[data-cards] .w{overflow:visible}
+body[data-cards] main table,body[data-cards] main tbody,body[data-cards] main tr,body[data-cards] main td{display:block;width:100%}
+body[data-cards] main thead{display:block}
+body[data-cards] main thead tr:not(.fr){display:none}
+body[data-cards] main thead tr.fr{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+body[data-cards] main .fr th{display:block;flex:1 1 140px;padding:0;background:none}
+body[data-cards] main .fr th:empty{display:none}
+body[data-cards] main tbody tr{border:1px solid var(--line);border-radius:10px;margin:0 0 8px;padding:6px 12px;background:var(--card)}
+body[data-cards] main td{border:0;padding:3px 0;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:right;background:none!important}
+body[data-cards] main td::before{content:attr(data-l);color:var(--mut);font-size:12.5px;text-align:left;flex:none}
+body[data-cards] main td:first-child{display:block;text-align:left}
+body[data-cards] main td:first-child::before{content:none}
+body[data-cards] main td:empty{display:none}
+body[data-cards] main td .f{justify-content:flex-end;flex-wrap:wrap!important}
+body[data-cards] main td .cp{justify-content:flex-end}
+}
 </style></head><body>
 <div id="app"></div><div id="dr"></div><div id="toast"></div><div id="dlg"></div><div id="pv"></div><div id="md"></div>
 <script>
@@ -105,7 +162,7 @@ async function api(accion, extra = {}) {
     clearTimeout(t); const j = await r.json(); if (j && j.code === 'TOKEN') logout(); if (j && j.code === 'PERMISO') S.permMsg = j.error; return j;
   } catch (e) { clearTimeout(t); return { ok: false, code: 'RED', error: 'Sin conexión con el servidor. Reintenta en un momento.' }; }
 }
-const tbl = (heads, rows, attr) => rows.length ? `<div class="w"><table><thead><tr>${heads.map(h => `<th class="${h[1] || ''}">${h[0] || h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr ${r.attr || ''}>${r.c.map((x, i) => `<td class="${heads[i][1] || ''}">${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="m">Sin registros.</p>';
+const tbl = (heads, rows, attr) => rows.length ? `<div class="w"><table><thead><tr>${heads.map(h => `<th class="${h[1] || ''}">${h[0] || h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr ${r.attr || ''}>${r.c.map((x, i) => `<td class="${heads[i][1] || ''}" data-l="${esc(Array.isArray(heads[i]) ? heads[i][0] : heads[i])}">${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="m">Sin registros.</p>';
 const row = (c, attr) => ({ c, attr });
 const kpi = (l, v, s, a) => `<div class="card kpi ${a ? 'al' : ''}"><span>${l}</span><b>${v}</b><small>${s || ''}</small></div>`;
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
@@ -120,6 +177,11 @@ function drawLogin(msg) {
   $('#lp').addEventListener('keydown', e => { if (e.key === 'Enter') A.login(); });
 }
 const A = {};
+const DENS = [['comoda', 'Cómoda'], ['compacta', 'Compacta'], ['ultra', 'Ultra']];
+const getDen = () => { try { const d = localStorage.getItem('jf_den'); return DENS.some(x => x[0] === d) ? d : 'compacta'; } catch (e) { return 'compacta'; } };
+function setDen(d) { document.body.dataset.den = d; try { localStorage.setItem('jf_den', d); } catch (e) {} document.querySelectorAll('[data-a=den]').forEach(b => { const on = b.dataset.d === d; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
+A.den = d => setDen(d.d);
+document.body.dataset.den = getDen();
 A.login = async () => {
   const b = $('[data-a=login]'); b.disabled = true; $('#ls').textContent = 'Conectando… (si el servidor estaba dormido puede tardar hasta un minuto)';
   const r = await api('login', { rol: $('#lr').value, clave: $('#lp').value });
@@ -128,7 +190,8 @@ A.login = async () => {
 };
 function shell() {
   const vs = VIEWS[S.rol] || [];
-  $('#app').innerHTML = `<header><div class="brand"><img src="${LOGO_MONO}" alt=""><div><b>Luisarte</b><small>Víveres</small></div></div><span class="chip info">${ROLES[S.rol]}</span><span class="sp"></span>${S.rol !== 'L' ? `<span id="tb"></span>` : ''}<button class="btn g2 s" data-a="logout">Salir</button></header><nav>${vs.map(v => `<button data-a="nav" data-v="${v}">${NAV[v]}</button>`).join('')}</nav><main id="mn"></main>`;
+  $('#app').innerHTML = `<div class="top"><header><div class="brand"><img src="${LOGO_MONO}" alt=""><div><b>Luisarte</b><small>Víveres</small></div></div><span class="chip info">${ROLES[S.rol]}</span><span class="sp"></span>${S.rol !== 'L' ? `<span id="tb"></span>` : ''}<span class="dens" role="group" aria-label="Densidad de las tablas"><span class="m">Densidad</span>${DENS.map(([k, t]) => `<button class="btn s g2" data-a="den" data-d="${k}" aria-pressed="false">${t}</button>`).join('')}</span><button class="btn g2 s" data-a="logout">Salir</button></header><nav>${vs.map(v => `<button data-a="nav" data-v="${v}">${NAV[v]}</button>`).join('')}</nav></div><main id="mn"></main>`;
+  const tp = document.querySelector('.top'), sync = () => document.documentElement.style.setProperty('--hdr-h', tp.offsetHeight + 'px'); sync(); if (window.ResizeObserver) new ResizeObserver(sync).observe(tp); setDen(getDen());
   if (S.rol !== 'L') tasaBox();
   go(vs[0]);
 }
@@ -137,7 +200,7 @@ A.tasa = async () => { const v = $('#tv').value; const r = await api('tasa_guard
 A.logout = logout;
 A.nav = d => go(d.v);
 async function go(v, quiet) {
-  S.view = v; closeD(); document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  S.view = v; document.body.dataset.v = v; document.body.toggleAttribute('data-cards', ['pedidos', 'pagos', 'clientes'].includes(v)); closeD(); document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   if (!quiet) $('#mn').innerHTML = '<p class="m">Cargando…</p>';
   const html = await V[v]();
   if (S.view !== v) return;
@@ -190,7 +253,8 @@ const plazoChip = n => !abN(n) ? '' : n.restan <= 0 ? chip('Vencida' + (n.restan
 const pasaPlazo = n => !S.F.pv || (abN(n) && (S.F.pv === 'venc' ? n.restan <= 0 : n.restan <= Number(S.F.pv)));
 draw.pedidos = () => { const q = (S.F.pq || '').toLowerCase(), r = S.D.pedidos.pedidos.filter(n => pasaPlazo(n) && (!S.F.ps || n.estado === S.F.ps) && (!S.F.pp || n.prep === S.F.pp) && (!S.F.pm || n.mod === S.F.pm) && (!q || (n.id + n.cliente + n.vendedor).toLowerCase().includes(q)));
   if (S.F.pv) r.sort((a, b) => a.restan - b.restan);
-  $('#t').innerHTML = tbl([['Nota'], ['Fecha'], ['Cliente'], ['Entrega'], ['Total', 'r'], ['Saldo', 'r'], ['Plazo'], ['Cobro'], ['Preparación'], ['']], r.map(n => row([`<a href="#" class="mono" data-a="open" data-id="${esc(n.id)}" style="color:var(--info)">${esc(n.id)}</a>`, esc(n.fecha), esc(n.cliente), n.mod === 'DELIVERY' ? 'Delivery' : 'Retiro', usd(n.total), usd(n.saldo), plazoChip(n), chip(n.estado), chip(n.prep), n.pagoPend ? chip('pago por verificar', 'warn') : ''], `class="c" data-a="open" data-id="${esc(n.id)}"`))); };
+  const saC = n => abN(n) ? (n.restan <= 0 ? 'sa-b' : 'sa-w') : '';
+  $('#t').innerHTML = tbl([['Nota y cliente'], ['Entrega'], ['Total', 'r'], ['Saldo', 'r'], ['Cobro y plazo'], ['Preparación'], ['']], r.map(n => row([`<a href="#" class="mono" data-a="open" data-id="${esc(n.id)}" style="color:var(--info);font-weight:600">${esc(n.id)}</a> · <span class="kd">${esc(n.cliente)}</span><div class="m">${esc(n.fecha)}${n.vendedor ? ' · ' + esc(n.vendedor) : ''}</div>`, n.mod === 'DELIVERY' ? 'Delivery' : 'Retiro', `<span class="kd">${usd(n.total)}</span>`, `<span class="kd ${saC(n)}">${usd(n.saldo)}</span>`, `<div class="cp">${chip(n.estado)}${plazoChip(n)}</div>`, chip(n.prep), `${n.pagoPend ? chip('pago por verificar', 'warn') + ' ' : ''}<button class="btn s g2" data-a="open" data-id="${esc(n.id)}">Ver</button>`], `class="c" data-a="open" data-id="${esc(n.id)}"`))) + `<div class="tf"><span>Mostrando <b>${r.length}</b> de <b>${S.D.pedidos.pedidos.length}</b> notas</span></div>`; };
 A.open = async d => {
   const r = await api('pedido_detalle', { idNota: d.id }); if (!r.ok) return toast(r.error, 1); const p = r.pedido, L = S.rol === 'L';
   const lin = p.lineas.length ? tbl(L ? [['Producto'], ['Cant.', 'r']] : [['Producto'], ['Cant.', 'r'], ['Precio', 'r'], ['Importe', 'r']], p.lineas.map(l => row(L ? [esc(l.producto), l.cant] : [esc(l.producto), l.cant, usd(l.precio), usd(l.importe)]))) : '<div class="note">Este pedido no tiene detalle de productos guardado.</div>';
@@ -308,7 +372,7 @@ V.almacen = async () => { const r = await api('almacen'); if (!r.ok) return bad(
 
 /* ---------- Pagos ---------- */
 V.pagos = async () => { const r = await api('pagos'); if (!r.ok) return bad(r); setTasa(r); S.D.pagos = r.pagos; return `<div class="f"><select data-f="gs"><option value="">Todos</option>${opts(['PENDIENTE', 'CONFIRMADO', 'RECHAZADO', 'REEMBOLSO'].map(x => [x, x]), S.F.gs || 'PENDIENTE')}</select></div><div class="card" id="t"></div>`; };
-draw.pagos = () => { const f = S.F.gs === undefined ? 'PENDIENTE' : S.F.gs; $('#t').innerHTML = tbl([['Fecha'], ['Cliente'], ['Nota'], ['Bs', 'r'], ['USD', 'r'], ['Tasa', 'r'], ['Bancos'], ['Ref.'], ['Estado'], ['']], S.D.pagos.filter(p => !f || p.estado === f).map(p => row([esc(p.fecha), esc(p.cliente), `<a href="#" class="mono" data-a="open" data-id="${esc(p.idNota)}" style="color:var(--info)">${esc(p.idNota.slice(4, 12))}</a>`, p.bs ? bs(p.bs) : '—', usd(p.usd), p.tasa ? p.tasa.toFixed(2) : '—', esc(p.bancoE) + (p.bancoR ? '<br>→ ' + esc(p.bancoR) : ''), esc(p.ref), chip(p.estado) + (p.obs ? `<div class="m">${esc(p.obs)}</div>` : ''), p.estado === 'PENDIENTE' && S.rol === 'G' ? `<button class="btn s" data-a="conf" data-id="${esc(p.id)}">Confirmar</button> <button class="btn s d" data-a="rech" data-id="${esc(p.id)}">Rechazar</button>` : '']))); };
+draw.pagos = () => { const f = S.F.gs === undefined ? 'PENDIENTE' : S.F.gs, L = S.D.pagos.filter(p => !f || p.estado === f); $('#t').innerHTML = tbl([['Cliente y nota'], ['Bs y tasa', 'r'], ['USD', 'r'], ['Bancos y referencia'], ['Estado'], ['']], L.map(p => row([`<span class="kd">${esc(p.cliente)}</span><div class="m">${esc(p.fecha)} · <a href="#" class="mono" data-a="open" data-id="${esc(p.idNota)}" style="color:var(--info);font-weight:600">${esc(p.idNota.slice(4, 12))}</a></div>`, `<span class="kd">${p.bs ? bs(p.bs) : '—'}</span><div class="m">Tasa ${p.tasa ? p.tasa.toFixed(2) : '—'}</div>`, `<span class="kd">${usd(p.usd)}</span>`, esc(p.bancoE) + (p.bancoR ? '<br>→ ' + esc(p.bancoR) : '') + (p.ref ? `<div class="m">Ref. ${esc(p.ref)}</div>` : ''), chip(p.estado) + (p.obs ? `<div class="m">${esc(p.obs)}</div>` : ''), p.estado === 'PENDIENTE' && S.rol === 'G' ? `<button class="btn s" data-a="conf" data-id="${esc(p.id)}">Confirmar</button> <button class="btn s d" data-a="rech" data-id="${esc(p.id)}">Rechazar</button>` : ''])))+ `<div class="tf"><span>Mostrando <b>${L.length}</b> de <b>${S.D.pagos.length}</b> pagos</span></div>`; };
 A.conf = async d => { const p = S.D.pagos.find(x => x.id === d.id); if (!await ask(`¿Confirmas que recibiste ${bs(p.bs)} (ref ${p.ref}) en tu banco?`)) return; const r = await api('pago_confirmar', { idPago: d.id }); r.ok ? (toast(r.cobrada ? 'Pago confirmado · nota cobrada al 100%' : 'Pago confirmado'), go('pagos')) : toast(r.error, 1); };
 A.rech = async d => { const m = await askText('Motivo del rechazo (lo verá el cliente):'); if (!m) return; const r = await api('pago_rechazar', { idPago: d.id, motivo: m }); r.ok ? (toast('Pago rechazado'), go('pagos')) : toast(r.error, 1); };
 
@@ -385,8 +449,9 @@ A.liq = async d => { const f = S.D.rep.filas, key = { COMISION: ['c', 'comision'
 
 /* ---------- Inventario, clientes, repartidores, ajustes, actividad ---------- */
 V.inv_stock = async () => { const r = await api('inventario'); if (!r.ok) return bad(r); S.D.inv = r.productos; return `<div class="f">${fil('iq', 'Buscar producto, SKU o categoría')}<button class="btn g2 s" data-a="conteo">📋 Plantilla de conteo físico</button></div><div class="card" id="t"></div>`; };
-draw.inv_stock = () => { const q = (S.F.iq || '').toLowerCase(), G = S.rol === 'G', ed = (k, v, w) => G ? `<input type="number" step="any" data-k="${k}" value="${v}" style="width:${w}px">` : v;
-  $('#t').innerHTML = tbl([['Producto'], ['Precio', 'r'], ['Stock', 'r'], ['Mínimo', 'r'], ['Activo'], ['']], S.D.inv.filter(p => !q || (p.nombre + p.sku + p.categoria).toLowerCase().includes(q)).slice(0, 150).map(p => row([esc(p.nombre) + `<div class="m">${esc(p.sku)} · ${esc(p.categoria)}</div>`, ed('precio', p.precio, 80), ed('stock', p.stock, 70), ed('minimo', p.minimo, 60), G ? `<input type="checkbox" data-k="activo" ${p.activo ? 'checked' : ''}>` : (p.activo ? 'Sí' : 'No'), G ? `<button class="btn s" data-a="psave" data-sku="${esc(p.sku)}">Guardar</button>` : p.stock <= p.minimo ? chip('bajo', 'bad') : ''], `data-sku="${esc(p.sku)}"`))); };
+draw.inv_stock = () => { const q = (S.F.iq || '').toLowerCase(), G = S.rol === 'G', ed = (k, v, w, kd) => G ? `<input type="number" step="any" data-k="${k}" value="${v}" style="width:${w}px">` : kd ? `<span class="kd">${v}</span>` : v;
+  const IL = S.D.inv.filter(p => !q || (p.nombre + p.sku + p.categoria).toLowerCase().includes(q)), IW = IL.slice(0, 150);
+  $('#t').innerHTML = tbl([['Producto'], ['Precio', 'r'], ['Stock', 'r'], ['Mínimo', 'r'], ['Activo'], ['']], IW.map(p => row([`<span class="kd">${esc(p.nombre)}</span><span class="m"> · ${esc(p.sku)} · ${esc(p.categoria)}</span>${G && p.stock <= p.minimo ? ' ' + chip('stock bajo', 'warn') : ''}`, ed('precio', p.precio, 80, 1), ed('stock', p.stock, 70, 1), ed('minimo', p.minimo, 60), G ? `<input type="checkbox" data-k="activo" ${p.activo ? 'checked' : ''}>` : (p.activo ? 'Sí' : 'No'), G ? `<button class="btn s" data-a="psave" data-sku="${esc(p.sku)}">Guardar</button>` : p.stock <= p.minimo ? chip('bajo', 'bad') : ''], `data-sku="${esc(p.sku)}"${p.stock <= p.minimo ? ' class="lo"' : ''}`))) + `<div class="tf"><span>Mostrando <b>${IW.length}</b> de <b>${IL.length}</b> productos</span></div>`; };
 A.psave = async d => { const tr = document.querySelector(`tr[data-sku="${CSS.escape(d.sku)}"]`), g = k => tr.querySelector(`[data-k=${k}]`); const r = await api('producto_guardar', { sku: d.sku, precio: g('precio').value, stock: g('stock').value, minimo: g('minimo').value, activo: g('activo').checked }); r.ok ? toast('Producto guardado') : toast(r.error, 1); };
 
 /* ---------- Inventario: subpestañas (Existencias | Registro de mercancía) ---------- */
@@ -441,12 +506,12 @@ A.canular = async d => {
 V.clientes = async () => { const r = await api('clientes'); if (!r.ok) return bad(r); S.D.cli = r.clientes; S.D.vend = r.vendedores || [];
   const uniq = k => [...new Set(r.clientes.map(c => c[k]).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b))).map(x => [x, x]);
   const sel = (id, all, list) => `<select data-f="${id}" aria-label="${esc(all)}"><option value="">${esc(all)}</option>${opts(list, S.F[id])}</select>`;
-  return `<div class="f"><input data-f="cq" placeholder="Buscar cliente, vendedor o teléfono" value="${esc(S.F.cq || '')}" style="min-width:300px"><span class="m cnt2" id="cn"></span><button class="btn g2 s" data-a="climpiar" style="margin-left:auto">Limpiar filtros</button></div><div class="card"><div class="w"><table><thead><tr><th>Cliente</th><th>Vendedor</th><th>Estado</th><th>Telegram</th><th>Crédito usado</th><th class="r">Disponible</th><th class="r">Por pagar</th><th></th></tr><tr class="fr"><th></th><th>${sel('cv', 'Todos', uniq('vendedor'))}</th><th>${sel('ce', 'Todos', uniq('estado'))}</th><th>${sel('ct', 'Todos', [['si', 'Vinculado'], ['no', 'Sin vincular']])}</th><th></th><th></th><th>${sel('cd', 'Todos', [['deuda', 'Con deuda'], ['aldia', 'Al día']])}</th><th>${sel('cn', 'Todos', [['nuevo', 'Clientes nuevos'], ['sinv', 'Sin vendedor']])}</th></tr></thead><tbody id="cb"></tbody></table></div></div>`; };
+  return `<div class="f"><input data-f="cq" placeholder="Buscar cliente, vendedor o teléfono" value="${esc(S.F.cq || '')}" style="min-width:300px"><span class="m cnt2" id="cn"></span><button class="btn g2 s" data-a="climpiar" style="margin-left:auto">Limpiar filtros</button></div><div class="card"><div class="w"><table><thead><tr><th>Cliente</th><th>Vendedor</th><th>Estado y Telegram</th><th>Crédito</th><th class="r">Por pagar</th><th></th></tr><tr class="fr"><th></th><th>${sel('cv', 'Todos', uniq('vendedor'))}</th><th><div class="cp">${sel('ce', 'Todos', uniq('estado'))}${sel('ct', 'Todos', [['si', 'Vinculado'], ['no', 'Sin vincular']])}</div></th><th></th><th>${sel('cd', 'Todos', [['deuda', 'Con deuda'], ['aldia', 'Al día']])}</th><th>${sel('cn', 'Todos', [['nuevo', 'Clientes nuevos'], ['sinv', 'Sin vendedor']])}</th></tr></thead><tbody id="cb"></tbody></table></div></div>`; };
 const CF = ['cq', 'cv', 'ce', 'ct', 'cd', 'cn'];
 draw.clientes = () => { const q = (S.F.cq || '').toLowerCase();
   const L = S.D.cli.filter(c => (!S.F.cv || c.vendedor === S.F.cv) && (!S.F.ce || c.estado === S.F.ce) && (!S.F.ct || (S.F.ct === 'si') === !!c.telegram) && (!S.F.cd || (S.F.cd === 'deuda') === (c.porPagar > 0.005)) && (!S.F.cn || (S.F.cn === 'nuevo' ? c.primera : c.sinVendedor)) && (!q || (c.nombre + ' ' + c.vendedor + ' ' + c.id + ' ' + (c.telefono || '')).toLowerCase().includes(q)));
   $('#cn').textContent = `Mostrando ${L.length} de ${S.D.cli.length}`;
-  $('#cb').innerHTML = L.length ? L.map(c => `<tr><td>${esc(c.nombre)}<div class="m">${esc(c.id)} · ${esc(c.telefono)}${c.exonera ? ' · <span class="chip info">sin prestación</span>' : ''}${c.primera ? ' · <span class="chip warn">cliente nuevo</span>' : ''}</div></td><td>${c.sinVendedor ? '<span class="chip bad">SIN VENDEDOR</span>' : esc(c.vendedor)}</td><td>${chip(c.estado, c.estado === 'ACTIVO' ? 'ok' : 'bad')}</td><td>${c.telegram ? chip('vinculado', 'ok') : chip('sin vincular', 'warn')}</td><td>${usd(c.usado)} / ${usd(c.limite)}</td><td class="r">${usd(c.disponible)}</td><td class="r">${usd(c.porPagar) + (c.notasAbiertas ? `<div class="m">${c.notasAbiertas} notas</div>` : '')}</td><td><div class="f" style="margin:0;flex-wrap:nowrap">${S.rol !== 'L' ? `<button class="btn s ${c.estado === 'ACTIVO' ? 'g2' : ''}" data-a="cest" data-id="${esc(c.id)}">${c.estado === 'ACTIVO' ? '🚫 Bloquear' : '✅ Activar'}</button>` : ''}${S.rol !== 'L' ? `<button class="btn s g2" data-a="cedit" data-id="${esc(c.id)}">✏️ Editar</button>` : ''}${/^https:\/\/drive\.google\.com\//.test(c.carpeta || '') ? `<a class="btn s g2" href="${esc(c.carpeta)}" target="_blank" rel="noopener" style="text-decoration:none">📁 Carpeta</a>` : ''}${S.rol === 'G' && (c.telegram || c.telefono) ? `<button class="btn s g2" data-a="desv" data-id="${esc(c.id)}">Desvincular</button>` : ''}</div></td></tr>`).join('') : `<tr><td colspan="8" class="m">Ningún cliente coincide con los filtros.</td></tr>`; };
+  $('#cb').innerHTML = L.length ? L.map(c => `<tr><td data-l="Cliente"><span class="kd">${esc(c.nombre)}</span><div class="m">${esc(c.id)} · ${esc(c.telefono)}${c.exonera ? ' · <span class="chip info">sin prestación</span>' : ''}${c.primera ? ' · <span class="chip warn">cliente nuevo</span>' : ''}</div></td><td data-l="Vendedor">${c.sinVendedor ? '<span class="chip bad">SIN VENDEDOR</span>' : esc(c.vendedor)}</td><td data-l="Estado"><div class="cp">${chip(c.estado, c.estado === 'ACTIVO' ? 'ok' : 'bad')}${c.telegram ? chip('vinculado', 'ok') : chip('sin vincular', 'warn')}</div></td><td data-l="Crédito"><span class="kd">${usd(c.usado)}</span> / ${usd(c.limite)}<div class="m">Disponible ${usd(c.disponible)}</div></td><td class="r" data-l="Por pagar"><span class="kd ${c.porPagar > 0.005 ? 'sa-w' : ''}">${usd(c.porPagar)}</span>${c.notasAbiertas ? `<div class="m">${c.notasAbiertas} notas</div>` : ''}</td><td data-l=""><div class="f" style="margin:0;flex-wrap:nowrap">${S.rol !== 'L' ? `<button class="btn s ${c.estado === 'ACTIVO' ? 'g2' : ''}" data-a="cest" data-id="${esc(c.id)}">${c.estado === 'ACTIVO' ? '🚫 Bloquear' : '✅ Activar'}</button>` : ''}${S.rol !== 'L' ? `<button class="btn s g2" data-a="cedit" data-id="${esc(c.id)}">✏️ Editar</button>` : ''}${/^https:\/\/drive\.google\.com\//.test(c.carpeta || '') ? `<a class="btn s g2" href="${esc(c.carpeta)}" target="_blank" rel="noopener" style="text-decoration:none">📁 Carpeta</a>` : ''}${S.rol === 'G' && (c.telegram || c.telefono) ? `<button class="btn s g2" data-a="desv" data-id="${esc(c.id)}">Desvincular</button>` : ''}</div></td></tr></tr>`).join('') : `<tr><td colspan="6" class="m">Ningún cliente coincide con los filtros.</td></tr>`; };
 A.cedit = d => {
   const c = S.D.cli.find(x => x.id === d.id), md = $('#md'); if (!c) return;
   const vs = [...S.D.vend, 'SIN VENDEDOR'], cur = c.sinVendedor ? 'SIN VENDEDOR' : c.vendedor, lista = vs.includes(cur) ? vs : [cur, ...vs];
