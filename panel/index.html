@@ -53,7 +53,7 @@ header{position:static;padding:8px 16px;border-bottom:1px solid var(--line)}
 .dens{display:flex;align-items:center;gap:4px;margin-right:6px}.dens .m{font-size:12.5px;margin-right:2px}.dens .btn.on{background:var(--acc);color:var(--on);border-color:var(--acc)}
 .sticky{top:calc(var(--hdr-h) + 12px);max-height:calc(100vh - var(--hdr-h) - 28px)}
 table{font-size:14px}
-th{background:var(--acc);color:var(--on);font-weight:600;font-size:12.5px;letter-spacing:.03em;text-transform:uppercase;padding:6px 10px;height:30px;border-bottom:0}
+th{background:#33332e;color:var(--ivo);font-weight:600;font-size:12.5px;letter-spacing:.03em;text-transform:uppercase;padding:6px 10px;height:30px;border-bottom:0;box-shadow:inset 0 -1px 0 #7d7869}
 td{padding:var(--py) 10px;border-bottom:1px solid #232b35;color:var(--ink2)}
 .w td:first-child{color:var(--ivo);font-weight:600}
 td .m{font-size:12.5px;font-weight:400;color:var(--mut)}
@@ -61,7 +61,7 @@ tbody tr:hover td{background:#1c232c}
 .kd{color:var(--ivo);font-weight:600}
 .sa-w{color:var(--warn)}.sa-b{color:var(--bad)}
 tr.lo td{background:#241f14}
-.fr th{background:#1a2028;color:var(--ink);text-transform:none;letter-spacing:0;font-weight:400;height:auto;padding:5px 10px 8px}
+.fr th{background:#1a2028;box-shadow:none;color:var(--ink);text-transform:none;letter-spacing:0;font-weight:400;height:auto;padding:5px 10px 8px}
 .chip{display:inline-flex;align-items:center;gap:5px;font-weight:600;padding:1px 9px}
 .chip:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
 .cp{display:flex;gap:4px 6px;flex-wrap:wrap;align-items:center}
@@ -78,9 +78,13 @@ td.r input{text-align:right}
 }
 @media(min-width:861px){
 .w{overflow:visible}
-main thead th{position:sticky;top:var(--hdr-h);z-index:3;box-shadow:0 1px 0 var(--line)}
+main thead th{position:sticky;top:var(--hdr-h);z-index:3}
 main thead tr.fr th{top:calc(var(--hdr-h) + 30px)}
 .sticky thead th{top:0}
+}
+@media(min-width:861px){
+.npfix{position:sticky;top:var(--hdr-h);z-index:4;background:var(--card);margin:-14px -14px 0;padding:14px 14px 6px;box-shadow:0 1px 0 var(--line)}
+#np thead th{top:calc(var(--hdr-h) + var(--np-h,0px))}
 }
 @media(max-width:860px){.sticky{max-height:none}}
 @media(max-width:700px){
@@ -379,8 +383,9 @@ A.rech = async d => { const m = await askText('Motivo del rechazo (lo verá el c
 /* ---------- Nuevo pedido ---------- */
 let NP = null;
 V.nuevo = async () => { const r = await api('pedido_form'); if (!r.ok) return bad(r); NP = { f: r, cart: {}, rid: uuid(), mod: 'RETIRO_DEPOSITO' }; const cn = {}; r.productos.forEach(p => { if (p.categoria) cn[p.categoria] = (cn[p.categoria] || 0) + 1; }); const cats = Object.keys(cn).sort((a, b) => a.localeCompare(b));
-  return `<div class="g two"><div class="card"><h3 style="margin-top:0">Cliente y entrega</h3><div class="f"><div style="position:relative;flex:1;min-width:260px"><input id="ncs" placeholder="Buscar cliente por nombre o cédula…" autocomplete="off" style="width:100%" aria-label="Buscar cliente"><input type="hidden" id="nc" value=""><div id="ncl" class="cl" role="listbox" style="display:none"></div></div><select id="nm"><option value="RETIRO_DEPOSITO">Retiro en depósito</option><option value="DELIVERY">Delivery</option></select><select id="nz" style="display:none"><option value="">Zona…</option>${r.zonas.map(z => `<option value="${esc(z.id)}">${esc(z.nombre)} (${usd(z.tarifa)})</option>`).join('')}</select></div><input id="nd" placeholder="Dirección exacta de entrega" style="width:100%;display:none"><h3>Productos</h3><div class="f" style="margin-bottom:6px"><input id="nq" placeholder="Buscar producto o SKU" style="flex:2;min-width:180px" autocomplete="off"><select id="ncat" aria-label="Categoría" style="flex:1;min-width:160px"><option value="">Todas las categorías</option>${cats.map(c => `<option value="${esc(c)}">${esc(c)} (${cn[c]})</option>`).join('')}</select></div><p class="m cnt2" id="nrc" style="margin:0 0 8px"></p><div id="np"></div></div><div class="card sticky"><div class="f" style="margin:0 0 6px;justify-content:space-between"><h3 style="margin:0">Productos seleccionados <span id="nsn"></span></h3><button class="btn g2 s" data-a="npvaciar" id="nvac" style="display:none">Vaciar</button></div><div id="nsel"></div><h3>Resumen</h3><div id="ns"></div><button class="btn" data-a="npsend" style="width:100%;margin-top:12px">Crear pedido</button><button class="btn g2" data-a="nplast" style="width:100%;margin-top:8px" id="nbl" ${LASTNOTA ? '' : 'disabled'}>🖨 Imprimir nota de entrega</button><p class="m" style="margin:6px 0 0">Al crear el pedido se abre la vista previa de la nota; también puedes reabrirla aquí.</p></div></div>`; };
+  return `<div class="g two"><div class="card"><div class="npfix" id="npfix"><h3 style="margin-top:0">Cliente y entrega</h3><div class="f"><div style="position:relative;flex:1;min-width:260px"><input id="ncs" placeholder="Buscar cliente por nombre o cédula…" autocomplete="off" style="width:100%" aria-label="Buscar cliente"><input type="hidden" id="nc" value=""><div id="ncl" class="cl" role="listbox" style="display:none"></div></div><select id="nm"><option value="RETIRO_DEPOSITO">Retiro en depósito</option><option value="DELIVERY">Delivery</option></select><select id="nz" style="display:none"><option value="">Zona…</option>${r.zonas.map(z => `<option value="${esc(z.id)}">${esc(z.nombre)} (${usd(z.tarifa)})</option>`).join('')}</select></div><input id="nd" placeholder="Dirección exacta de entrega" style="width:100%;display:none"><h3>Productos</h3><div class="f" style="margin-bottom:6px"><input id="nq" placeholder="Buscar producto o SKU" style="flex:2;min-width:180px" autocomplete="off"><select id="ncat" aria-label="Categoría" style="flex:1;min-width:160px"><option value="">Todas las categorías</option>${cats.map(c => `<option value="${esc(c)}">${esc(c)} (${cn[c]})</option>`).join('')}</select></div><p class="m cnt2" id="nrc" style="margin:0 0 8px"></p></div><div id="np"></div></div><div class="card sticky"><div class="f" style="margin:0 0 6px;justify-content:space-between"><h3 style="margin:0">Productos seleccionados <span id="nsn"></span></h3><button class="btn g2 s" data-a="npvaciar" id="nvac" style="display:none">Vaciar</button></div><div id="nsel"></div><h3>Resumen</h3><div id="ns"></div><button class="btn" data-a="npsend" style="width:100%;margin-top:12px">Crear pedido</button><button class="btn g2" data-a="nplast" style="width:100%;margin-top:8px" id="nbl" ${LASTNOTA ? '' : 'disabled'}>🖨 Imprimir nota de entrega</button><p class="m" style="margin:6px 0 0">Al crear el pedido se abre la vista previa de la nota; también puedes reabrirla aquí.</p></div></div>`; };
 draw.nuevo = () => {
+  const nf = $('#npfix'); if (nf) { const sy = () => document.documentElement.style.setProperty('--np-h', nf.offsetHeight + 'px'); sy(); if (window.ResizeObserver) new ResizeObserver(sy).observe(nf); }
   const P = NP.f.productos, by = k => P.find(x => x.sku === k);
   const lst = () => { const q = $('#nq').value.toLowerCase().trim(), cat = $('#ncat').value;
     const L = P.filter(p => (!cat || p.categoria === cat) && (!q || (p.nombre + ' ' + p.sku).toLowerCase().includes(q)));
