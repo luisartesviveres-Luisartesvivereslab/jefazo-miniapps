@@ -28,6 +28,12 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .sc{font-size:12.5px;color:var(--warn);margin:8px 0 0}
 .done{text-align:center;padding:30px 10px}.done .big{font-size:56px}.done h1{margin-top:8px}
 .hide{display:none!important}.spin{display:inline-block;width:16px;height:16px;border:2px solid var(--on);border-top-color:transparent;border-radius:50%;animation:s .8s linear infinite;vertical-align:-3px;margin-right:8px}@keyframes s{to{transform:rotate(360deg)}}
+.pop{position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.72);backdrop-filter:blur(3px)}
+.pop .box{width:100%;max-width:340px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:28px 22px 22px;text-align:center;animation:pp .25s ease-out}
+.pop .ico{width:84px;height:84px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;color:#fff;font-size:46px;font-weight:700;line-height:1}
+.pop.ok .ico{background:var(--ok)}.pop.bad .ico{background:var(--bad)}
+.pop h2{margin:0 0 8px;font-size:20px}.pop p{margin:0 0 18px;color:var(--mut);font-size:14.5px}
+@keyframes pp{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
 </style></head><body><div class="wrap">
 <div class="brand"><b>Luisartes Víveres</b><small>Registro de clientes</small></div>
 <div id="load" class="card" style="margin-top:18px">Cargando…</div>
@@ -184,6 +190,10 @@ function chkScroll(){const c=$('ct');if(c.scrollTop+c.clientHeight>=c.scrollHeig
 $('ct').onscroll=chkScroll;
 $('acepto').onchange=()=>{$('b_send').disabled=!$('acepto').checked;};
 $('b_back').onclick=()=>{show('s1');window.scrollTo(0,0);};
+function popup(tipo,titulo,texto,onClose){const ok=tipo==='ok';const d=document.createElement('div');d.className='pop '+(ok?'ok':'bad');d.setAttribute('role','alertdialog');
+ d.innerHTML='<div class="box"><div class="ico">'+(ok?'\u2714':'\u2716')+'</div><h2></h2><p></p><button type="button" class="btn">'+(ok?'Continuar':'Entendido')+'</button></div>';
+ d.querySelector('h2').textContent=titulo;d.querySelector('p').textContent=texto||'';
+ d.querySelector('button').onclick=()=>{d.remove();if(onClose)onClose();};document.body.appendChild(d);d.querySelector('button').focus();}
 $('b_send').onclick=async()=>{const btn=$('b_send');$('e_send').textContent='';btn.disabled=true;$('b_back').disabled=true;btn.innerHTML='<span class="spin"></span>Guardando tu registro…';
  try{const d=ST.datos,now=new Date(),fecha=new Intl.DateTimeFormat('es-VE',{timeZone:'America/Caracas',dateStyle:'long',timeStyle:'medium'}).format(now)+' (hora de Venezuela)';
   const tgId=(TG&&TG.initDataUnsafe&&TG.initDataUnsafe.user&&TG.initDataUnsafe.user.id)||'';
@@ -191,10 +201,12 @@ $('b_send').onclick=async()=>{const btn=$('b_send');$('e_send').textContent='';b
   const pdf=buildPdf([...ST.bl,...firma({...d,fecha,tgId,hash})]);
   const rid=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2));
   const r=await api({accion:'registro_enviar',requestId:rid,nombres:cap($('nombres').value),apellidos:cap($('apellidos').value),cedulaTipo:$('ctipo').value,cedulaNum:$('cedula').value.replace(/\D/g,''),direccion:d.direccion,vendedor:$('vend').value,acepta:true,hash,aceptadoEn:now.toISOString(),cedulaFoto:{data:ST.ced.data},rif:{data:ST.rif.data},contratoPdf:b64(pdf)});
-  if(!r||!r.ok){$('e_send').textContent=(r&&r.error)||'No se pudo completar el registro.';if(r&&['YA_VINCULADO','YA_REGISTRADO','CEDULA_REPETIDA','EXPIRED','TOKEN','AUTH'].includes(r.code)){fatal(r.error);return;}
-   btn.textContent='Firmar y registrarme';btn.disabled=false;$('b_back').disabled=false;return;}
-  $('okTxt').textContent='Tu cuenta quedó activa con $30 de crédito inicial. Te enviamos el detalle por el bot de Telegram.';show('s3');
- }catch(e){$('e_send').textContent=e.name==='AbortError'||/fetch|network|http/i.test(e.message)?'No pudimos confirmar el registro. Antes de intentarlo otra vez, revisa el bot de Telegram: si te llegó el mensaje "Registro completado", ya quedaste registrado.':'Error: '+e.message;btn.textContent='Firmar y registrarme';btn.disabled=false;$('b_back').disabled=false;}};
+  if(!r||!r.ok){const m=(r&&r.error)||'No se pudo completar el registro.';$('e_send').textContent=m;
+   if(r&&['YA_VINCULADO','YA_REGISTRADO','CEDULA_REPETIDA','EXPIRED','TOKEN','AUTH'].includes(r.code)){popup('bad','Registro no completado',m,()=>fatal(r.error));return;}
+   popup('bad','Registro no completado',m);btn.textContent='Firmar y registrarme';btn.disabled=false;$('b_back').disabled=false;return;}
+  $('okTxt').textContent='Tu cuenta quedó activa con $30 de crédito inicial. Te enviamos el detalle por el bot de Telegram.';
+  popup('ok','Registro completado exitosamente','Tu cuenta quedó activa. Te enviamos el detalle por el bot de Telegram.',()=>show('s3'));
+ }catch(e){$('e_send').textContent=e.name==='AbortError'||/fetch|network|http/i.test(e.message)?'No pudimos confirmar el registro. Antes de intentarlo otra vez, revisa el bot de Telegram: si te llegó el mensaje "Registro completado", ya quedaste registrado.':'Error: '+e.message;popup('bad','Registro no completado',$('e_send').textContent);btn.textContent='Firmar y registrarme';btn.disabled=false;$('b_back').disabled=false;}};
 $('b_close').onclick=()=>{try{TG.close();}catch(e){window.close();}};
 // ---------- Inicio ----------
 (async()=>{
