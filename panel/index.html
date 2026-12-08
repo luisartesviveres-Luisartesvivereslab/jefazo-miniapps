@@ -478,18 +478,87 @@ A.liq = async d => { const f = S.D.rep.filas, key = { COMISION: ['c', 'comision'
 V.inv_stock = async () => { const r = await api('inventario'); if (!r.ok) return bad(r); S.D.inv = r.productos; return `<div class="f">${fil('iq', 'Buscar producto, SKU o categoría')}<button class="btn g2 s" data-a="conteo">📋 Plantilla de conteo físico</button></div><div class="card" id="t"></div>`; };
 draw.inv_stock = () => { const q = (S.F.iq || '').toLowerCase(), G = S.rol === 'G', ed = (k, v, w, kd) => G ? `<input type="number" step="any" data-k="${k}" value="${v}" style="width:${w}px">` : kd ? `<span class="kd">${v}</span>` : v;
   const IL = S.D.inv.filter(p => !q || (p.nombre + p.sku + p.categoria).toLowerCase().includes(q)), IW = IL.slice(0, 150);
-  $('#t').innerHTML = tbl([['Producto'], ['Precio', 'r'], ['Stock', 'r'], ['Mínimo', 'r'], ['Activo'], ['']], IW.map(p => row([`<span class="kd">${esc(p.nombre)}</span><span class="m"> · ${esc(p.sku)} · ${esc(p.categoria)}</span>${G && p.stock <= p.minimo ? ' ' + chip('stock bajo', 'warn') : ''}`, ed('precio', p.precio, 80, 1), ed('stock', p.stock, 70, 1), ed('minimo', p.minimo, 60), G ? `<input type="checkbox" data-k="activo" ${p.activo ? 'checked' : ''}>` : (p.activo ? 'Sí' : 'No'), G ? `<button class="btn s" data-a="psave" data-sku="${esc(p.sku)}">Guardar</button>` : p.stock <= p.minimo ? chip('bajo', 'bad') : ''], `data-sku="${esc(p.sku)}"${p.stock <= p.minimo ? ' class="lo"' : ''}`))) + `<div class="tf"><span>Mostrando <b>${IW.length}</b> de <b>${IL.length}</b> productos</span></div>`; };
-A.psave = async d => { const tr = document.querySelector(`tr[data-sku="${CSS.escape(d.sku)}"]`), g = k => tr.querySelector(`[data-k=${k}]`); const r = await api('producto_guardar', { sku: d.sku, precio: g('precio').value, stock: g('stock').value, minimo: g('minimo').value, activo: g('activo').checked }); r.ok ? toast('Producto guardado') : toast(r.error, 1); };
+  const mgTxt = p => { const m = mgCalc(p.precio, p.costo); return m ? (m.gan < 0 ? chip(pct(m.pct), 'bad') : pct(m.pct)) : '<span class="m">—</span>'; };
+  const gnTxt = p => { const m = mgCalc(p.precio, p.costo); return m ? usd(m.gan) : '<span class="m">—</span>'; };
+  const heads = [['Producto'], ['Precio', 'r']].concat(G ? [['Costo', 'r'], ['Margen %', 'r'], ['Ganancia $', 'r']] : []).concat([['Stock', 'r'], ['Mínimo', 'r'], ['Activo'], ['']]);
+  $('#t').innerHTML = tbl(heads, IW.map(p => row([`<span class="kd">${esc(p.nombre)}</span><span class="m"> · ${esc(p.sku)} · ${esc(p.categoria)}</span>${G && p.stock <= p.minimo ? ' ' + chip('stock bajo', 'warn') : ''}`, ed('precio', p.precio, 80, 1)].concat(G ? [`<input type="number" step="any" min="0" data-k="costo" value="${p.costo ?? ''}" placeholder="—" style="width:80px">`, `<span data-mg>${mgTxt(p)}</span>`, `<span data-gn>${gnTxt(p)}</span>`] : []).concat([ed('stock', p.stock, 70, 1), ed('minimo', p.minimo, 60), G ? `<input type="checkbox" data-k="activo" ${p.activo ? 'checked' : ''}>` : (p.activo ? 'Sí' : 'No'), G ? `<button class="btn s" data-a="psave" data-sku="${esc(p.sku)}">Guardar</button> <button class="btn s g2" data-a="pdel" data-sku="${esc(p.sku)}" title="Eliminar producto" aria-label="Eliminar ${esc(p.nombre)}">🗑</button>` : p.stock <= p.minimo ? chip('bajo', 'bad') : '']), `data-sku="${esc(p.sku)}"${p.stock <= p.minimo ? ' class="lo"' : ''}`))) + `<div class="tf"><span>Mostrando <b>${IW.length}</b> de <b>${IL.length}</b> productos</span>${G ? '<span class="m">Margen % = (precio − costo) ÷ precio · Ganancia $ = precio − costo, por unidad</span>' : ''}</div>`;
+  if (G) { const t = $('#t'); if (!t._mg) { t._mg = 1; t.addEventListener('input', e => { if (!e.target.matches('[data-k=precio],[data-k=costo]')) return; const tr = e.target.closest('tr[data-sku]'); if (!tr) return; const p = { precio: tr.querySelector('[data-k=precio]').value, costo: tr.querySelector('[data-k=costo]').value }, m = mgCalc(p.precio, p.costo); tr.querySelector('[data-mg]').innerHTML = m ? (m.gan < 0 ? chip(pct(m.pct), 'bad') : pct(m.pct)) : '<span class="m">—</span>'; tr.querySelector('[data-gn]').innerHTML = m ? usd(m.gan) : '<span class="m">—</span>'; }); } } };
+A.psave = async d => { const tr = document.querySelector(`tr[data-sku="${CSS.escape(d.sku)}"]`), g = k => tr.querySelector(`[data-k=${k}]`); const gc = g('costo'), r = await api('producto_guardar', Object.assign({ sku: d.sku, precio: g('precio').value, stock: g('stock').value, minimo: g('minimo').value, activo: g('activo').checked }, gc ? { costo: gc.value } : {})); r.ok ? toast('Producto guardado') : toast(r.error, 1); };
+
+/* ---------- Inventario: registro de producto NUEVO (SKU correlativo automático, margen sobre precio de venta) ---------- */
+const mgCalc = (pr, co) => { pr = Number(pr); co = Number(co); return pr > 0 && co > 0 ? { pct: (pr - co) / pr * 100, gan: pr - co } : null; };
+const pct = v => (Math.round(v * 10) / 10).toFixed(1) + '%';
+const nrmN = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+S.pn = { rid: uuid(), nombre: '', cat: '', precio: '', costo: '', minimo: '0' };
+A.pnlimpiar = () => { S.pn = { rid: uuid(), nombre: '', cat: '', precio: '', costo: '', minimo: '0' }; go('inventario'); };
+V.inv_nuevo = async () => {
+  const r = await api('inventario'); if (!r.ok) return bad(r); S.D.inv = r.productos; S.D.cats = r.categorias || []; const P = S.pn;
+  return `<div class="card" style="max-width:640px"><h3 style="margin-top:0">Registrar producto nuevo</h3>
+  <p class="m" style="margin:0 0 10px">Úsalo solo para productos que <b>no existen</b> en el inventario. El número (SKU) se asigna solo, el producto nace <b>activo y con stock 0</b>; para sumarle mercancía usa «Registro de mercancía».</p>
+  <div class="f" style="flex-direction:column;align-items:stretch;gap:4px">
+    <label for="pnn">Nombre del producto *</label><input id="pnn" maxlength="80" placeholder="Ej: Harina PAN 1kg" value="${esc(P.nombre)}" autocomplete="off">
+    <div id="pnd" class="m" style="min-height:16px"></div>
+    <label for="pnc">Categoría * <span class="m">(define comisión y alquiler)</span></label><select id="pnc"><option value="">— Elige la categoría —</option>${S.D.cats.map(c => `<option value="${esc(c)}" ${P.cat === c ? 'selected' : ''}>${esc(c.replace('_', ' '))}</option>`).join('')}</select>
+    <div class="f" style="margin:6px 0 0"><div><label for="pnp">Precio de venta USD *</label><br><input id="pnp" type="number" min="0" step="0.01" value="${esc(P.precio)}" style="width:140px"></div><div><label for="pnk">Costo USD *</label><br><input id="pnk" type="number" min="0" step="0.01" value="${esc(P.costo)}" style="width:140px"></div><div><label for="pnm">Stock mínimo</label><br><input id="pnm" type="number" min="0" step="1" value="${esc(P.minimo)}" style="width:110px"></div></div>
+    ${S.rol === 'G' ? '<div id="pnx" class="note" style="margin-top:6px">Escribe precio y costo para ver el margen.</div>' : ''}
+  </div>
+  <div class="f" style="margin:12px 0 0"><button class="btn" id="pnok">Registrar producto</button><button class="btn g2" data-a="pnlimpiar">Limpiar</button></div></div>`;
+};
+draw.inv_nuevo = () => {
+  const P = S.pn, G = S.rol === 'G', er = (m, t) => dlg({ tipo: 'er', titulo: t || 'Revisa el registro', msg: m });
+  const bind = (id, ev, fn) => { const e = $(id); if (!e) return; e._b = e._b || {}; if (!e._b[ev]) { e._b[ev] = 1; e.addEventListener(ev, fn); } };
+  const dup = () => { const n = nrmN(P.nombre); return n.length >= 3 ? (S.D.inv || []).find(p => nrmN(p.nombre) === n) : null; };
+  const vista = () => {
+    const d = dup(), el = $('#pnd'); if (el) el.innerHTML = d ? `<span style="color:var(--bad,#e5534b)">⚠ Ya existe «${esc(d.nombre)}» (${esc(d.sku)}). No se puede registrar otra vez.</span>` : '';
+    const x = $('#pnx'); if (x) { const m = mgCalc(P.precio, P.costo); x.innerHTML = m ? `Margen sobre el precio de venta: <b>${pct(m.pct)}</b> · Ganancia por unidad: <b>${usd(m.gan)}</b>${m.gan < 0 ? ' · <b>⚠ el costo supera al precio</b>' : ''}` : 'Escribe precio y costo para ver el margen.'; }
+  };
+  for (const [id, k] of [['#pnn', 'nombre'], ['#pnp', 'precio'], ['#pnk', 'costo'], ['#pnm', 'minimo']]) bind(id, 'input', e => { P[k] = e.target.value; vista(); });
+  bind('#pnc', 'change', e => { P.cat = e.target.value; });
+  vista();
+  bind('#pnok', 'click', async () => {
+    const nombre = (P.nombre || '').trim().replace(/\s+/g, ' '), precio = Number(P.precio), costo = Number(P.costo), minimo = Math.floor(Number(P.minimo) || 0);
+    if (nombre.length < 3) return er('Escribe el nombre del producto.');
+    const d = dup(); if (d) return er(`Ya existe «${d.nombre}» con el SKU ${d.sku}.`);
+    if (!P.cat) return er('Elige la categoría.');
+    if (!(precio > 0)) return er('Escribe el precio de venta.');
+    if (!(costo > 0)) return er('Escribe el costo.');
+    if (costo > precio) return er('El costo no puede ser mayor al precio de venta.');
+    if (minimo < 0) return er('El stock mínimo no es válido.');
+    const m = mgCalc(precio, costo);
+    const html = `<div class="dlist">${tbl([['Dato'], ['Valor']], [row(['Nombre', `<b>${esc(nombre)}</b>`]), row(['Categoría', esc(P.cat.replace('_', ' '))]), row(['Precio de venta', usd(precio)]), row(['Costo', usd(costo)])].concat(G ? [row(['Margen', `<b>${pct(m.pct)}</b> (${usd(m.gan)} por unidad)`])] : []).concat([row(['Stock inicial', '0']), row(['Stock mínimo', String(minimo)])]))}</div><p class="m" style="margin-top:6px">El SKU se asigna automáticamente al registrar.</p>`;
+    if (!await dlg({ tipo: 'ok', titulo: 'Confirmar producto nuevo', html, w: 520, ok: 'Sí, registrar', cancel: 'Cancelar' })) return;
+    const b = $('#pnok'); b.disabled = true; const x = await api('producto_nuevo', { nombre, categoria: P.cat, precio, costo, minimo, requestId: P.rid }); b.disabled = false;
+    if (!x.ok) return er(x.error, 'No se pudo registrar');
+    S.pn = { rid: uuid(), nombre: '', cat: '', precio: '', costo: '', minimo: '0' }; go('inventario');
+    dlg({ tipo: 'ok', titulo: 'Producto registrado', html: `<p>Número de producto (SKU)</p><div class="dnum">${esc(x.sku)}</div><p>${esc(x.nombre)} · ${esc(x.categoria.replace('_', ' '))} · ${usd(x.precio)}${x.margen !== undefined ? ' · margen ' + pct(x.margen) : ''}</p><p class="m">Stock en 0: regístrale mercancía en «Registro de mercancía» para que aparezca en el catálogo de los clientes.</p>`, ok: 'Entendido' });
+  });
+};
+
+A.pdel = async d => {
+  const p = (S.D.inv || []).find(x => x.sku === d.sku); if (!p) return;
+  if (!await dlg({ tipo: 'ok', titulo: 'Eliminar producto', danger: true, html: `<p>¿Eliminar <b>${esc(p.nombre)}</b> (${esc(p.sku)})?</p><p class="m" style="margin-top:6px">Solo se elimina si nunca tuvo ventas ni compras y su stock es 0. No se puede deshacer, y el número ${esc(p.sku)} no se vuelve a usar.</p>`, ok: 'Sí, eliminar', cancel: 'Cancelar' })) return;
+  const r = await api('producto_eliminar', { sku: d.sku });
+  if (r.ok) { await dlg({ tipo: 'ok', titulo: 'Producto eliminado', msg: `${r.nombre} (${r.sku}) fue eliminado del inventario.` }); return go('inventario'); }
+  if (r.code === 'HISTORIAL') {
+    if (await dlg({ tipo: 'er', titulo: 'No se puede eliminar', msg: r.error, ok: 'Desactivar producto', cancel: 'Cerrar' })) {
+      const x = await api('producto_guardar', { sku: d.sku, activo: false });
+      await dlg(x.ok ? { tipo: 'ok', titulo: 'Producto desactivado', msg: 'Ya no aparecerá en el catálogo de los clientes.' } : { tipo: 'er', titulo: 'No se pudo desactivar', msg: x.error });
+      go('inventario');
+    }
+    return;
+  }
+  dlg({ tipo: 'er', titulo: 'No se pudo eliminar', msg: r.error });
+};
 
 /* ---------- Inventario: subpestañas (Existencias | Registro de mercancía) ---------- */
 S.isub = 'stock'; S.cp = { items: {}, rid: uuid(), prov: '', doc: '', fecha: '', obs: '' };
 V.inventario = async () => {
   const t = (k, l) => `<button class="btn s ${S.isub === k ? '' : 'g2'}" data-a="isub" data-s="${k}">${l}</button>`;
-  const tabs = `<div class="f" style="margin-bottom:10px">${t('stock', '📦 Existencias')}${t('compras', '🚚 Registro de mercancía')}</div>`;
-  return tabs + (S.isub === 'compras' ? await V.inv_compras() : await V.inv_stock());
+  const tabs = `<div class="f" style="margin-bottom:10px">${t('stock', '📦 Existencias')}${t('compras', '🚚 Registro de mercancía')}${t('nuevo', '➕ Producto nuevo')}</div>`;
+  return tabs + (S.isub === 'compras' ? await V.inv_compras() : S.isub === 'nuevo' ? await V.inv_nuevo() : await V.inv_stock());
 };
-draw.inventario = () => (S.isub === 'compras' ? draw.inv_compras() : draw.inv_stock());
-A.isub = d => { S.isub = d.s === 'compras' ? 'compras' : 'stock'; go('inventario'); };
+draw.inventario = () => (S.isub === 'compras' ? draw.inv_compras() : S.isub === 'nuevo' ? draw.inv_nuevo() : draw.inv_stock());
+A.isub = d => { S.isub = d.s === 'compras' ? 'compras' : d.s === 'nuevo' ? 'nuevo' : 'stock'; go('inventario'); };
 A.cplimpiar = () => { S.cp = { items: {}, rid: uuid(), prov: '', doc: '', fecha: '', obs: '' }; go('inventario'); };
 const hoyVE = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Caracas' });
 /* Comprobante de entrada de mercancía (imprimible / PDF vertical) */
