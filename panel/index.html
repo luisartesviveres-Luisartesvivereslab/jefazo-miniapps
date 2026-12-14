@@ -792,6 +792,103 @@ function lMovs(r) {
   return `<div class="f">${chips}</div>` + (body ? `<div class="w"><table class="ldt"><thead><tr><th>Tipo</th><th>Concepto</th><th>Banco</th><th class="r">Ingreso</th><th class="r">Egreso</th><th class="r">Saldo</th></tr></thead><tbody>${body}</tbody></table></div>` : '<p class="m">Sin movimientos en este período.</p>');
 }
 A.lfil = d => { S.F.lt = d.k; $('#lmov').innerHTML = lMovs(S.D.lb); };
+function libroHtml(r) {
+  const al = r.alertas, nt = [], aj = r.filas.filter(x => x.aj && !x.cerrado);
+  if (al.sinModalidad.length) nt.push(`Hay compras sin modalidad de pago (${al.sinModalidad.join(', ')}). Se toman como <b>contado</b>: si fueron a crédito, escribe CREDITO en la columna Modalidad_Pago de Compras_Mercancia.`);
+  if (al.mixtas && al.mixtas.length) nt.push(`La compra ${al.mixtas.join(', ')} mezcla líneas de contado y de crédito en Compras_Mercancia. Se trata como <b>crédito</b> completa; unifica la columna Modalidad_Pago.`);
+  if (aj.length) nt.push(`<b>${aj.length} ajuste(s)</b> por cambios en días ya cerrados. Los días cerrados no se tocan: la diferencia se anota el ${fdia(r.pendiente)}.<details style="margin-top:6px"><summary style="cursor:pointer">Ver qué cambió</summary>${aj.map(x => `<div class="m" style="margin-top:4px">• <b>${esc(x.mot || 'ajuste')}</b> · corresponde al ${fdia(x.fo || x.f)} · ${esc(BK[x.banco] || x.banco)} · ${x.ing ? 'cobros ' + usd(x.ing) : ''}${x.egr ? 'pagos ' + usd(x.egr) : ''}<br>&nbsp;&nbsp;${esc(x.con)}</div>`).join('')}</details>`);
+  if (al.sinBanco) nt.push(`${al.sinBanco} movimiento(s) sin banco asignado${al.sinBancoRefs && al.sinBancoRefs.length ? ': ' + al.sinBancoRefs.map(esc).join(' · ') : ''}. Escribe el banco en la hoja (Banco_Receptor / Banco) para que el saldo por banco sea exacto.`);
+  if (al.antesApertura) nt.push(`${al.antesApertura} movimiento(s) anteriores a la apertura no se cuentan.`);
+  if (r.diasPendientes.length) nt.push(`Tienes <b>${r.diasPendientes.length} día(s) por cerrar</b> (hasta ${fdia(r.ayer)}). <a href="#" data-a="lsub" data-s="cierres" style="color:var(--info);font-weight:600">Ir a Cierres</a>`);
+  const bk = Object.entries(r.bancos).filter(([b, v]) => b !== 'SIN_BANCO' || Math.abs(v) > 0.004);
+  return `<div class="f"><label>Desde</label><input type="date" data-f="ld" value="${esc(S.F.ld)}"><label>Hasta</label><input type="date" data-f="lh" value="${esc(S.F.lh)}"><button class="btn s g2" data-a="lact">Actualizar</button><button class="btn s g2" data-a="lexp">Descargar / Imprimir</button></div>
+  <div class="g k">${kpi('Saldo inicial', usd(r.saldoIni), 'Al ' + fdia(r.desde))}${kpi('Ingresos', usd(r.ingresos), 'Cobros confirmados')}${kpi('Egresos', usd(r.egresos), 'Compras, gastos y liquidaciones')}${kpi('Saldo final', usd(r.saldoFin), 'Al ' + fdia(r.hasta))}</div>
+  ${nt.map(x => `<div class="note">${x}</div>`).join('')}
+  <div class="card"><h3 style="margin-top:0">Saldo por banco</h3>${tbl([['Banco'], ['USD', 'r'], ['Bs', 'r']], bk.map(([b, v]) => row([esc(BK[b] || b), usd(v), b === 'SIN_BANCO' ? '' : bs(v * (S.tasa.v || r.tasa))])))}<p class="m" style="margin:6px 0 0">Bs a la tasa del día. Cada cobro, compra, gasto y liquidación rebaja o suma el banco que se registró.</p></div>
+  <div class="card"><h3 style="margin-top:0">Movimientos</h3><div id="lmov">${lMovs(r)}</div></div>`;
+}
+
+/* ---- Cobros (historial de la hoja Pagos_Reportados) ---- */
+async function lCobros() {
+  const r = await api('pagos'); if (!r.ok) return bad(r); setTasa(r); S.D.pagos = r.pagos;
+  const P = r.pagos, cf = P.filter(p => p.estado === 'CONFIRMADO'), pe = P.filter(p => p.estado === 'PENDIENTE'), rc = P.filter(p => p.estado === 'RECHAZADO'), sm = a => usd(sumA(a, p => p.usd));
+  return `<div class="g k">${kpi('Cobros confirmados', sm(cf), cf.length + ' pago(s)')}${kpi('Por confirmar', sm(pe), pe.length + ' pago(s)', pe.length > 0)}${kpi('Rechazados', sm(rc), rc.length + ' pago(s)')}</div>
+  <div class="f"><select data-f="cs"><option value="">Todos los estados</option>${opts(['CONFIRMADO', 'PENDIENTE', 'RECHAZADO', 'REEMBOLSO'].map(x => [x, x]), S.F.cs || '')}</select>${fil('cq', 'Buscar cliente, nota o referencia')}</div><div class="card" id="t"></div>`;
+}
+function drawCobros() {
+  const q = (S.F.cq || '').toLowerCase(), e = S.F.cs || '', L = S.D.pagos.filter(p => (!e || p.estado === e) && (!q || (p.cliente + ' ' + p.idNota + ' ' + p.ref + ' ' + p.id).toLowerCase().includes(q))), G = S.rol === 'G' || S.rol === 'A';
+  $('#t').innerHTML = tbl([['Fecha'], ['Cliente y nota'], ['Bs', 'r'], ['USD', 'r'], ['Banco que recibió'], ['Referencia'], ['Estado']], L.map(p => row([esc(p.fecha.slice(0, 16)), `<span class="kd">${esc(p.cliente)}</span><div class="m mono">${esc(sid(p.idNota))}</div>`, p.bs ? bs(p.bs) : '—', `<span class="kd">${usd(p.usd)}</span>`, p.bancoR ? esc(p.bancoR) : '<span class="chip warn">Sin banco</span>', esc(p.ref) || '—',
+    chip(p.estado) + (p.estado === 'CONFIRMADO' && p.verificadoPor ? `<div class="m">${esc(p.verificadoPor)} · ${esc(String(p.fechaVerif).slice(0, 16))}</div>` : '') + (p.obs ? `<div class="m">${esc(p.obs)}</div>` : '') + (p.estado === 'PENDIENTE' && G ? `<div><button class="btn s" data-a="conf" data-id="${esc(p.id)}">Confirmar</button> <button class="btn s d" data-a="rech" data-id="${esc(p.id)}">Rechazar</button></div>` : '')]))) + `<div class="tf"><span>Mostrando <b>${L.length}</b> de <b>${S.D.pagos.length}</b> pagos</span></div>`;
+}
+
+/* ---- Compras (hoja Compras_Mercancia) ---- */
+async function lCompras() {
+  const r = await api('compras'); if (!r.ok) return bad(r); S.D.lcm = r.compras;
+  const ac = r.compras.filter(c => c.estado === 'ACTIVA' && c.hayCosto), ct = ac.filter(c => c.modalidad !== 'CREDITO'), cr = ac.filter(c => c.modalidad === 'CREDITO');
+  return `<div class="g k">${kpi('Compras registradas', usd(sumA(ac, c => c.costo)), ac.length + ' entrada(s) con costo')}${kpi('De contado', usd(sumA(ct, c => c.costo)), ct.length + ' entrada(s)')}${kpi('A crédito', usd(sumA(cr, c => c.costo)), cr.length + ' entrada(s) · <a href="#" data-a="lsub" data-s="cxp" style="color:var(--info)">ver deudas</a>')}</div>
+  <div class="f">${fil('lq', 'Buscar proveedor, factura o número de compra')}</div><div class="card" id="t"></div>`;
+}
+function drawCompras() {
+  const q = (S.F.lq || '').toLowerCase(), L = S.D.lcm.filter(c => !q || (c.proveedor + ' ' + c.doc + ' ' + c.id).toLowerCase().includes(q));
+  $('#t').innerHTML = tbl([['Fecha doc.'], ['Proveedor y factura'], ['Pago'], ['Banco'], ['Unidades', 'r'], ['Costo', 'r'], ['Estado'], ['Productos']], L.map(c => row([esc(c.fechaDoc || c.fecha.slice(0, 10)), `<span class="kd">${esc(c.proveedor)}</span><div class="m"><span class="mono">${esc(c.id)}</span>${c.doc ? ' · Doc ' + esc(c.doc) : ''}</div>`, c.modalidad === 'CREDITO' ? chip('Crédito', 'warn') : c.modalidad === 'CONTADO' ? chip('Contado', 'ok') : chip('Sin modalidad', 'bad'), c.modalidad === 'CREDITO' ? '—' : (c.banco ? esc(BK[String(c.banco).toUpperCase()] || c.banco) : '<span class="chip warn">Sin banco</span>'), c.unidades, c.hayCosto ? usd(c.costo) : '—', chip(c.estado, c.estado === 'ANULADA' ? 'bad' : 'ok'), `<details><summary style="cursor:pointer">${c.lineas.length} producto(s)</summary>${c.lineas.map(l => `<div class="m">${l.cant} × ${esc(l.producto)}${l.costo === null ? '' : ' · ' + usd(l.costo)}</div>`).join('')}</details>`]))) + `<div class="tf"><span>Mostrando <b>${L.length}</b> de <b>${S.D.lcm.length}</b> entradas</span></div>`;
+}
+
+/* ---- Por pagar (hoja Cuentas_Por_Pagar) con botón para pagar ---- */
+async function lCxp() {
+  const r = await api('libro_cxp'); if (!r.ok) return bad(r); S.D.cxp = r;
+  const P = r.cxp.filter(x => x.saldo > 0.005), D = r.cxp.filter(x => x.saldo <= 0.005), tot = sumA(P, x => x.saldo), pag = sumA(r.cxp, x => x.abonado), vieja = P.reduce((m, x) => Math.max(m, x.dias), 0);
+  return `<div class="g k">${kpi('Deuda con proveedores', usd(tot), P.length + ' factura(s) pendiente(s)', tot > 0)}${kpi('Factura más antigua', P.length ? vieja + ' día(s)' : '—', P.length ? 'Desde su fecha de documento' : 'Sin deudas')}${kpi('Ya pagado', usd(pag), 'Abonos registrados')}</div>
+  <div class="card"><h3 style="margin-top:0">Facturas pendientes</h3>${P.length ? tbl([['Compra'], ['Proveedor y factura'], ['Fecha'], ['Total', 'r'], ['Pagado', 'r'], ['Falta', 'r'], ['']], P.map(x => row([`<span class="mono">${esc(x.id)}</span>`, `<span class="kd">${esc(x.proveedor)}</span>${x.doc ? `<div class="m">Doc ${esc(x.doc)}</div>` : ''}`, fdia(x.fecha) + `<div class="m">${x.dias} día(s)</div>`, usd(x.total), usd(x.abonado) + (x.abonado ? `<div class="m">${Math.round(x.abonado / x.total * 100)}% pagado</div>` : ''), `<b>${usd(x.saldo)}</b>`, `<button class="btn s" data-a="cxpay" data-id="${esc(x.id)}">Pagar / abonar</button>`]))) : '<p class="m">No tienes facturas pendientes. 🎉</p>'}<p class="m" style="margin:6px 0 0">Cada pago pide el banco de donde sale el dinero y baja la deuda en el momento.</p></div>
+  ${D.length ? `<div class="card"><h3 style="margin-top:0">Facturas pagadas</h3>${tbl([['Compra'], ['Proveedor'], ['Total', 'r'], ['Pagos']], D.map(x => row([`<span class="mono">${esc(x.id)}</span>`, esc(x.proveedor) + (x.doc ? `<div class="m">Doc ${esc(x.doc)}</div>` : ''), usd(x.total), x.abonos.map(a => `<div class="m">${fdia(a.fecha)} · ${usd(a.monto)} · ${esc(BK[a.banco] || a.banco)}${a.ref ? ' · Ref ' + esc(a.ref) : ''}</div>`).join('')])))}</div>` : ''}`;
+}
+A.cxpay = async d => {
+  const R = S.D.cxp, x = R.cxp.find(c => c.id === d.id); if (!x) return;
+  const html = `<div class="dmeta">${esc(x.proveedor)}${x.doc ? ' · Doc ' + esc(x.doc) : ''} · Falta <b>${usd(x.saldo)}</b></div><div class="dform"><label>Monto a pagar (USD)</label><input type="number" step="0.01" min="0" id="cy_m" value="${x.saldo}"><label>Fecha del pago</label><input type="date" id="cy_f" value="${esc(R.hoy)}" max="${esc(R.hoy)}"><label>Banco desde el que se pagó</label>${bankSel('cy_b')}<label>Método</label><select id="cy_me"><option value="">—</option>${R.metodos.map(m => `<option>${esc(m)}</option>`).join('')}</select><label>Referencia (opcional)</label><input id="cy_r" maxlength="40"><div class="dne" id="cy_e"></div></div><p class="m">Si pagas menos del total queda como abono. Si la fecha es de un día ya cerrado, entra como ajuste.</p>`;
+  const v = await dlg({ tipo: 'ok', titulo: 'Pagar factura ' + x.id, html, w: 480, ok: 'Registrar pago', cancel: 'Cancelar', read: dd => { const g = id => dd.querySelector('#' + id).value, m = Number(g('cy_m')), e = dd.querySelector('#cy_e'); if (!(m > 0)) { e.textContent = 'Indica un monto mayor a 0.'; return false; } if (m > x.saldo + 0.011) { e.textContent = 'El monto supera lo que falta por pagar (' + usd(x.saldo) + ').'; return false; } if (!g('cy_b')) { e.textContent = 'Elige el banco.'; return false; } if (!g('cy_f')) { e.textContent = 'Indica la fecha.'; return false; } return { m, f: g('cy_f'), b: g('cy_b'), me: g('cy_me'), r: g('cy_r') }; } });
+  if (!v) return;
+  const r = await api('libro_gasto_guardar', { fecha: v.f, categoria: 'Abono a proveedor', concepto: 'Pago factura ' + (x.doc || x.id), beneficiario: x.proveedor, moneda: 'USD', monto: v.m, metodo: v.me, banco: v.b, referencia: v.r, estado: 'PAGADO', idCompra: x.id });
+  r.ok ? (toast(`Pago registrado (${usd(r.usd)}). ${v.m >= x.saldo - 0.011 ? 'Factura saldada.' : 'Queda un abono.'}`), go('libro')) : toast(r.error, 1);
+};
+
+/* ---- Liquidaciones (hoja Liquidaciones) ---- */
+async function lLiqs() {
+  const r = await api('reportes', {}); if (!r.ok) return bad(r); const t = r.totales, k = (l, p, tot) => kpi(l, usd(p), 'Pendiente de liquidar · total generado ' + usd(tot), p > 0);
+  return `<div class="g k">${k('Comisiones', t.comisionPend, t.comision)}${k('Delivery', t.deliveryPend, t.delivery)}${k('Prestación (reserva)', t.prestacionPend, t.prestacion)}${k('Alquiler (reserva)', t.alquilerPend, t.alquiler)}</div>
+  <div class="card"><h3 style="margin-top:0">Liquidaciones registradas</h3>${tbl([['Fecha'], ['Tipo'], ['Beneficiario'], ['Monto', 'r'], ['Notas', 'r'], ['Banco'], ['Registró']], r.liquidaciones.map(l => row([esc(l.fecha.slice(0, 16)), chip(l.tipo, 'info'), esc(l.beneficiario), usd(l.monto), l.notas, l.tipo === 'COMISION' || l.tipo === 'DELIVERY' ? (l.banco ? esc(BK[String(l.banco).toUpperCase()] || l.banco) : '<span class="chip warn">Sin banco</span>') : '<span class="m">reserva</span>', esc(l.por)])))}<p class="m" style="margin:6px 0 0">Para liquidar, ve a <b>Reportes</b>. Comisión y delivery piden el banco de donde sale el pago.</p></div>`;
+}
+
+/* ---- Cierres: reporte claro de cada día ---- */
+function cierresHtml(r) {
+  const dia = r.cierres.filter(c => c.tipo === 'DIARIO'), mes = r.cierres.filter(c => c.tipo === 'MENSUAL'), pend = r.diasPendientes.length, ult = r.ultimoCerrado ? fdia(r.ultimoCerrado) : '—';
+  const btn = c => `<button class="btn s g2" data-a="lverc" data-t="${c.tipo}" data-p="${esc(c.periodo)}" data-id="${esc(c.id)}">Ver reporte</button>${c.estado === 'CERRADO' ? ` <button class="btn s g2" data-a="lreab" data-id="${esc(c.id)}" data-p="${esc(c.periodo)}">Reabrir</button>` : ''}`;
+  return `<div class="card"><h3 style="margin-top:0">¿Cómo funciona el cierre?</h3><p class="m" style="margin:0 0 8px">Cada cierre diario guarda el <b>reporte del día</b>: cobros, pagos, saldo por banco y ventas. Se cierra hasta <b>ayer</b>; el día de hoy sigue abierto. Si luego cambia algo de un día cerrado, ese reporte no se toca: la diferencia aparece como <b>ajuste</b> en el primer día abierto.</p>
+  <div class="g k">${kpi('Último día cerrado', ult, '')}${kpi('Días por cerrar', pend, pend ? 'Hasta ' + fdia(r.ayer) : 'Todo al día', pend > 0)}</div>
+  <div class="f"><label>Cerrar hasta</label><input type="date" data-f="lcd" value="${esc(S.F.lcd || r.ayer)}" max="${esc(r.ayer)}"><button class="btn" data-a="lcdia">Cerrar días pendientes</button></div>
+  <div class="f"><label>Mes</label><select data-f="lcm">${opts(r.meses.map(m => [m, mesTxt(m)]), S.F.lcm || r.meses[Math.max(0, r.meses.length - 2)])}</select><button class="btn" data-a="lcmes">Informe / cierre mensual</button></div></div>
+  <div class="card"><h3 style="margin-top:0">Reportes diarios</h3>${tbl([['Día'], ['Estado'], ['Cobros', 'r'], ['Pagos', 'r'], ['Saldo al cierre', 'r'], ['Cerrado por'], ['']], dia.map(c => row([`<b>${fdia(c.periodo)}</b>`, chip(c.estado, c.estado === 'CERRADO' ? 'ok' : 'warn') + (c.motivo ? `<div class="m">${esc(c.motivo)} · ${esc(c.reabrio)}</div>` : ''), c.ing ? usd(c.ing) : '—', c.egr ? usd(c.egr) : '—', `<b>${usd(c.saldo)}</b>`, esc(c.por) + `<div class="m">${esc(c.fecha.slice(0, 16))}</div>`, btn(c)])))}</div>
+  ${mes.length ? `<div class="card"><h3 style="margin-top:0">Informes mensuales</h3>${tbl([['Mes'], ['Estado'], ['Cobros', 'r'], ['Pagos', 'r'], ['Saldo', 'r'], ['']], mes.map(c => row([`<b>${esc(mesTxt(c.periodo))}</b>`, chip(c.estado, c.estado === 'CERRADO' ? 'ok' : 'warn'), usd(c.ing), usd(c.egr), `<b>${usd(c.saldo)}</b>`, btn(c)])))}</div>` : ''}`;
+}
+function cierreDoc(d, c) {
+  const m = (d.m || []).map(e => ({ ing: e[1], egr: e[2], f: e[3], con: e[4], cat: e[6], banco: e[7], res: e[8] || 0, tipo: e[9] || 'INGRESO', met: e[10] || '', ref: e[11] || '' }));
+  const cob = m.filter(x => x.tipo === 'INGRESO'), pag = m.filter(x => x.tipo === 'EGRESO'), res = m.filter(x => x.tipo === 'RESERVA'), aj = m.filter(x => x.tipo === 'AJUSTE'), tz = d.tasa || 0;
+  return docHd('Reporte del día · ' + fdia(d.dia), `Cerrado ${String(c.fecha).slice(0, 16)} por ${c.por} · Valores en USD`) +
+    `<h2>Resumen del día</h2>` + dT([['Concepto'], ['USD', 'r']], [['Saldo al inicio del día', usd(d.saldoIni)], ['(+) Cobros confirmados', usd(d.ingresos)], ['(−) Pagos efectuados', usd(d.egresos)], ['<b>Saldo al cierre</b>', '<b>' + usd(d.saldoFin) + '</b>'], ['Pedidos creados ese día (no es dinero cobrado)', `${(d.ventasDia || {}).notas || 0} · ${usd((d.ventasDia || {}).total || 0)}`]]) +
+    `<h2>Saldo por banco al cierre</h2>` + dT([['Banco'], ['USD', 'r'], ['Bs (tasa ' + (tz || '—') + ')', 'r']], Object.entries(d.bancos || {}).filter(([b, v]) => b !== 'SIN_BANCO' || Math.abs(v) > 0.004).map(([b, v]) => [esc(BK[b] || b), usd(v), b === 'SIN_BANCO' || !tz ? '' : bs(v * tz)])) +
+    `<h2>Cobros del día (${cob.length})</h2>` + dT([['Concepto'], ['Método'], ['Banco'], ['USD', 'r']], cob.map(x => [`${esc(x.con)}<br><span class="m">${esc(x.ref)}</span>`, esc(x.met), esc(BK[x.banco] || x.banco), usd(x.ing)])) +
+    `<h2>Pagos del día (${pag.length})</h2>` + dT([['Categoría y concepto'], ['Banco'], ['USD', 'r']], pag.map(x => [`<b>${esc(x.cat)}</b><br>${esc(x.con)}`, esc(BK[x.banco] || x.banco), usd(x.egr)])) +
+    (res.length ? `<h2>Reservas internas (no salen de caja)</h2>` + dT([['Concepto'], ['USD', 'r']], res.map(x => [`<b>${esc(x.cat)}</b><br>${esc(x.con)}`, usd(x.res)])) : '') +
+    (aj.length ? `<h2>Ajustes incluidos en este día</h2>` + dT([['Concepto'], ['Banco'], ['Cobros', 'r'], ['Pagos', 'r']], aj.map(x => [esc(x.con), esc(BK[x.banco] || x.banco), usd(x.ing), usd(x.egr)])) : '');
+}
+A.lverc = async d => {
+  if (d.t === 'MENSUAL') { S.F.lcm = d.p; return A.lcmes(); }
+  const x = await api('libro_cierre_detalle', { id: d.id }); if (!x.ok) return toast(x.error, 1);
+  preview('Reporte del día ' + fdia(d.p), cierreDoc(x.datos, x.cierre), () => csv(`cierre_${d.p}.csv`, ['Fecha', 'Tipo', 'Categoria', 'Concepto', 'Banco', 'Ingreso_USD', 'Egreso_USD'], (x.datos.m || []).map(e => [fdia(e[3]), e[9], e[6], e[4], BK[e[7]] || e[7], e[1], e[2]])));
+};
+
+A.lapertura = async () => {
+  const bancos = {}; for (const b of LB_LIST) bancos[b] = $('#ap_' + b).value; const fecha = $('#ap_f').value, tasa = $('#ap_t').value; if (!fecha || !(Number(tasa) > 0)) return toast('Indica la fecha y la tasa de apertura.', 1);
+  if (!await ask(`¿Guardar la apertura del ${fdia(fecha)} a tasa ${tasa}? Después no podrás cambiarla si ya hay días cerrados.`)) return; const r = await api('libro_apertura', { fecha, tasa, bancos }); r.ok ? (toast('Apertura guardada: ' + usd(r.usd)), go('libro')) : toast(r.error, 1);
+};
 A.lact = () => go('libro');
 A.lexp = () => { const r = S.D.lb, t = `Libro contable ${r.desde} a ${r.hasta}`; preview(t, libroDoc(r, 'Libro contable'), () => csv(`libro_${r.desde}_${r.hasta}.csv`, ['Fecha', 'Tipo', 'Origen', 'Categoria', 'Concepto', 'Banco', 'Ingreso_USD', 'Egreso_USD', 'Saldo_USD'], libroRows(r.filas))); };
 A.lcdia = async () => {
