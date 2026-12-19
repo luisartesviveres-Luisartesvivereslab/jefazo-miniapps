@@ -583,6 +583,76 @@ draw.inv_nuevo = () => {
   });
 };
 
+/* ---------- Inventario · Carga por peso (pollo y queso): reutiliza líneas libres, arma el nombre y calcula el precio ---------- */
+S.pz = { tipo: 'POLLO', txt: '', rid: uuid() };
+const PZH = {
+  POLLO: { ph: '1,85\n1,80 x3\n1,72', ayuda: 'Pollo en <b>kilos</b> (ej. 1,85). Varias unidades del mismo peso: <b>1,80 x3</b>.' },
+  QUESO: { ph: '580\n900 x3\n450', ayuda: 'Queso en <b>gramos</b> enteros (ej. 580). Varias unidades del mismo peso: <b>900 x3</b>.' }
+};
+V.inv_peso = async () => {
+  const P = S.pz, H = PZH[P.tipo] || PZH.POLLO;
+  return `<div class="card" style="max-width:860px"><h3 style="margin-top:0">⚖️ Carga por peso · Pollo congelado y Queso duro llanero</h3>
+  <p class="m" style="margin:0 0 10px">Escribe <b>un peso por línea</b>. El sistema suma a una línea igual o reutiliza una <b>línea libre</b>, pone el nombre con el peso, calcula el precio con la regla del Master (<b>Config</b>) y deja la entrada en el kardex. <b>No registra la factura del proveedor</b>: eso se hace en «Registro de mercancía».</p>
+  <div class="f" style="flex-direction:column;align-items:stretch;gap:6px">
+    <label for="pzt">Producto</label>
+    <select id="pzt" style="max-width:320px"><option value="POLLO" ${P.tipo === 'POLLO' ? 'selected' : ''}>Pollo congelado (kilos)</option><option value="QUESO" ${P.tipo === 'QUESO' ? 'selected' : ''}>Queso duro llanero (gramos)</option></select>
+    <label for="pzx">Pesos (uno por línea)</label>
+    <textarea id="pzx" rows="9" style="width:100%;font-family:ui-monospace,Menlo,Consolas,monospace" placeholder="${esc(H.ph)}" autocomplete="off">${esc(P.txt)}</textarea>
+    <div id="pzh" class="m">${H.ayuda}</div>
+  </div>
+  <div class="f" style="margin-top:10px"><button class="btn" data-a="pzprev">Revisar carga</button><button class="btn g2" data-a="pzlimpiar">Limpiar</button><button class="btn g2 s" data-a="pzlib" style="margin-left:auto">🧹 Liberar líneas agotadas</button></div>
+  <div id="pzr" style="margin-top:12px"></div></div>`;
+};
+draw.inv_peso = () => {
+  const P = S.pz, bind = (id, ev, fn) => { const e = $(id); if (!e) return; e._b = e._b || {}; if (!e._b[ev]) { e._b[ev] = 1; e.addEventListener(ev, fn); } };
+  bind('#pzx', 'input', e => { P.txt = e.target.value; const r = $('#pzr'); if (r) r.innerHTML = ''; });
+  bind('#pzt', 'change', e => { P.tipo = e.target.value; P.txt = ''; P.rid = uuid(); go('inventario'); });
+};
+const pzTabla = r => {
+  const G = S.rol === 'G', conCosto = G && r.lineas.some(l => l.costo !== null && l.costo !== undefined);
+  const heads = [['Línea'], ['Peso'], ['Und', 'r'], ['Nombre que quedará'], ['Precio', 'r']].concat(conCosto ? [['Costo', 'r']] : []).concat([['Se guarda en']]);
+  const acc = l => l.accion === 'SUMAR' ? `${chip('Suma a ' + l.sku, 'info')}<div class="m">stock ${l.stock} → ${l.stock + l.unidades}</div>` : l.accion === 'REUSAR' ? `${chip('Línea libre ' + l.sku, 'ok')}<div class="m">antes: ${esc(l.anterior)}</div>` : chip('Línea nueva', 'warn');
+  return tbl(heads, r.lineas.map(l => row([esc(l.linea), esc(l.peso), String(l.unidades), `<b>${esc(l.nombre)}</b>`, usd(l.precio)].concat(conCosto ? [l.costo === null || l.costo === undefined ? '<span class="m">—</span>' : usd(l.costo)] : []).concat([acc(l)]))));
+};
+A.pzprev = async () => {
+  const P = S.pz, box = $('#pzr'); if (!box) return;
+  if (!String(P.txt || '').trim()) return toast('Escribe al menos un peso.', 1);
+  box.innerHTML = '<p class="m">Revisando…</p>';
+  const r = await api('pieza_cargar', { tipo: P.tipo, texto: P.txt, simular: true });
+  if (!r.ok) { box.innerHTML = `<div class="note">${esc(r.error)}</div>`; return; }
+  const er = r.errores || [], libresNec = r.lineas.filter(l => l.accion !== 'SUMAR').length - r.nuevas;
+  let h = '';
+  if (er.length) h += `<div class="note"><b>Corrige estas líneas antes de cargar:</b><br>${er.map(x => `Línea ${x.linea} («${esc(x.texto)}»): ${esc(x.error)}`).join('<br>')}</div>`;
+  if (r.lineas.length) {
+    h += `<div class="dlist">${pzTabla(r)}</div><p class="m" style="margin-top:6px"><b>${r.unidades}</b> unidad(es) en <b>${r.lineas.length}</b> peso(s) distinto(s) · líneas libres disponibles: <b>${r.libres}</b>${r.nuevas ? ` · <b>${r.nuevas}</b> línea(s) nueva(s) se crearán porque no alcanzan las libres` : ''}.</p>`;
+    if (r.sinCosto) h += `<div class="note">Sin costo: falta <b>${esc(r.costoKey)}</b> en Config. Las piezas se guardan sin costo y luego lo agregas a mano.</div>`;
+    if (!er.length) h += `<div class="f" style="margin-top:8px"><button class="btn" data-a="pzok">Confirmar carga</button></div>`;
+  }
+  box.innerHTML = h || '<p class="m">No hay nada que cargar.</p>';
+};
+A.pzok = async () => {
+  const P = S.pz; if (!String(P.txt || '').trim()) return;
+  const r0 = await api('pieza_cargar', { tipo: P.tipo, texto: P.txt, simular: true });
+  if (!r0.ok) return dlg({ tipo: 'er', titulo: 'No se pudo revisar la carga', msg: r0.error });
+  if ((r0.errores || []).length) return dlg({ tipo: 'er', titulo: 'Revisa los pesos', msg: 'Hay líneas con errores. Corrígelas y vuelve a revisar.' });
+  const html = `<p><b>${r0.unidades}</b> unidad(es) de <b>${esc(r0.etiqueta)}</b> en <b>${r0.lineas.length}</b> línea(s) de inventario.</p><p class="m" style="margin-top:6px">Se actualizan los nombres, precios y stock de las líneas indicadas y queda el movimiento en el kardex.</p>`;
+  if (!await dlg({ tipo: 'ok', titulo: 'Confirmar carga por peso', html, w: 520, ok: 'Sí, cargar', cancel: 'Cancelar' })) return;
+  const b = document.querySelector('[data-a="pzok"]'); if (b) b.disabled = true;
+  const x = await api('pieza_cargar', { tipo: P.tipo, texto: P.txt, requestId: P.rid });
+  if (b) b.disabled = false;
+  if (!x.ok) return dlg({ tipo: 'er', titulo: 'No se pudo cargar', msg: x.error });
+  S.pz = { tipo: P.tipo, txt: '', rid: uuid() }; go('inventario');
+  dlg({ tipo: 'ok', titulo: 'Carga registrada', html: `<p>Número de carga</p><div class="dnum">${esc(x.doc)}</div><p>${x.unidades} unidad(es) en ${x.lineas.length} línea(s): ${x.lineas.map(l => esc(l.sku)).join(', ')}.</p>`, ok: 'Entendido' });
+};
+A.pzlimpiar = () => { S.pz = { tipo: S.pz.tipo, txt: '', rid: uuid() }; go('inventario'); };
+A.pzlib = async () => {
+  const r = await api('pieza_liberar', { simular: true }); if (!r.ok) return dlg({ tipo: 'er', titulo: 'No se pudo revisar', msg: r.error });
+  if (!r.total) return toast('No hay líneas agotadas por liberar.');
+  if (!await dlg({ tipo: 'ok', titulo: 'Liberar líneas agotadas', html: `<p>Se liberarán <b>${r.pollo}</b> línea(s) de pollo y <b>${r.queso}</b> de queso con stock 0.</p><p class="m" style="margin-top:6px">Quedan como «(espacio libre)», inactivas, con precio 0 y sin peso, listas para reutilizarse. No se tocan las que están en pedidos abiertos ni el historial de ventas.</p>`, w: 520, ok: 'Sí, liberar', cancel: 'Cancelar' })) return;
+  const x = await api('pieza_liberar', {}); if (!x.ok) return dlg({ tipo: 'er', titulo: 'No se pudo liberar', msg: x.error });
+  go('inventario'); toast(`Líneas liberadas: ${x.total}`);
+};
+
 A.pdel = async d => {
   const p = (S.D.inv || []).find(x => x.sku === d.sku); if (!p) return;
   if (!await dlg({ tipo: 'ok', titulo: 'Eliminar producto', danger: true, html: `<p>¿Eliminar <b>${esc(p.nombre)}</b> (${esc(p.sku)})?</p><p class="m" style="margin-top:6px">Solo se elimina si nunca tuvo ventas ni compras y su stock es 0. No se puede deshacer, y el número ${esc(p.sku)} no se vuelve a usar.</p>`, ok: 'Sí, eliminar', cancel: 'Cancelar' })) return;
@@ -604,11 +674,11 @@ S.isub = 'stock'; S.cp = { items: {}, rid: uuid(), prov: '', doc: '', fecha: '',
 V.inventario = async () => {
   if (S.rol === 'L') { S.isub = 'stock'; return await V.inv_stock(); } /* Almacén: solo existencias (consulta) y plantilla de conteo */
   const t = (k, l) => `<button class="btn s ${S.isub === k ? '' : 'g2'}" data-a="isub" data-s="${k}">${l}</button>`;
-  const tabs = `<div class="f" style="margin-bottom:10px">${t('stock', '📦 Existencias')}${t('compras', '🚚 Registro de mercancía')}${t('nuevo', '➕ Producto nuevo')}${t('kardex', '🧾 Kardex')}${t('prov', '🏭 Proveedores')}</div>`;
-  return tabs + (S.isub === 'prov' ? await V.inv_prov() : S.isub === 'kardex' ? await V.inv_kardex() : S.isub === 'compras' ? await V.inv_compras() : S.isub === 'nuevo' ? await V.inv_nuevo() : await V.inv_stock());
+  const tabs = `<div class="f" style="margin-bottom:10px">${t('stock', '📦 Existencias')}${t('compras', '🚚 Registro de mercancía')}${t('nuevo', '➕ Producto nuevo')}${t('peso', '⚖️ Carga por peso')}${t('kardex', '🧾 Kardex')}${t('prov', '🏭 Proveedores')}</div>`;
+  return tabs + (S.isub === 'peso' ? await V.inv_peso() : S.isub === 'prov' ? await V.inv_prov() : S.isub === 'kardex' ? await V.inv_kardex() : S.isub === 'compras' ? await V.inv_compras() : S.isub === 'nuevo' ? await V.inv_nuevo() : await V.inv_stock());
 };
-draw.inventario = () => (S.rol === 'L' ? draw.inv_stock() : S.isub === 'prov' ? 0 : S.isub === 'kardex' ? draw.inv_kardex() : S.isub === 'compras' ? draw.inv_compras() : S.isub === 'nuevo' ? draw.inv_nuevo() : draw.inv_stock());
-A.isub = d => { if (S.rol === 'L') return; S.isub = d.s === 'prov' ? 'prov' : d.s === 'compras' ? 'compras' : d.s === 'nuevo' ? 'nuevo' : d.s === 'kardex' ? 'kardex' : 'stock'; go('inventario'); };
+draw.inventario = () => (S.rol === 'L' ? draw.inv_stock() : S.isub === 'peso' ? draw.inv_peso() : S.isub === 'prov' ? 0 : S.isub === 'kardex' ? draw.inv_kardex() : S.isub === 'compras' ? draw.inv_compras() : S.isub === 'nuevo' ? draw.inv_nuevo() : draw.inv_stock());
+A.isub = d => { if (S.rol === 'L') return; S.isub = d.s === 'peso' ? 'peso' : d.s === 'prov' ? 'prov' : d.s === 'compras' ? 'compras' : d.s === 'nuevo' ? 'nuevo' : d.s === 'kardex' ? 'kardex' : 'stock'; go('inventario'); };
 
 /* ---------- Inventario · Kardex: auditoría (stock = suma de movimientos) y últimos movimientos ---------- */
 
