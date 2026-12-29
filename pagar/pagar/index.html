@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>Jefazo Bodega - Pagar</title>
+<title>Jefazo Bodega - Pagar</title><!-- build pagar v2.2 -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{--bg:var(--tg-theme-bg-color,#ffffff);--fg:var(--tg-theme-text-color,#1a1a1a);--hint:var(--tg-theme-hint-color,#6b7280);--btn:var(--tg-theme-button-color,#1d6fd6);--btnfg:var(--tg-theme-button-text-color,#ffffff);--card:var(--tg-theme-secondary-bg-color,#f3f4f6);--line:rgba(127,127,127,.25);--ok:#1a8f4c;--bad:#d64545;--warn:#b7791f}
@@ -32,13 +32,16 @@ input[readonly]{opacity:.7}
 <script>
 // ====== CONFIGURACIÓN ======
 const API_URL = 'https://n8n-piloto-7a4a.onrender.com/webhook/jefazo-panel';
-// Datos de cobro por Pago móvil: aplican a TODOS los bancos receptores. Solo se usan si la hoja Bancos_Pago no trae cédula/teléfono del banco.
-const DATOS_COBRO = { cedula: 'V-16253353', telefono: '0424-8248295' };
+// Único banco que recibe pagos.
+const BANCO_RECEPTOR = { codigo: '0174', banco: 'Banplus' };
+// Datos de cobro por Pago móvil.
+const DATOS_COBRO = { cedula: 'V-16253353', telefono: '0414-8248295' };
 // ===========================
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
 const $app = document.getElementById('app');
 const NOTA_URL = new URLSearchParams(location.search).get('n') || '';
+const limpio = v => { const s = String(v == null ? '' : v).trim(); return /^(null|undefined|nan)$/i.test(s) ? '' : s; };
 const usd = n => '$' + (Math.round((Number(n) + Number.EPSILON) * 100) / 100).toFixed(2);
 const bs = n => 'Bs ' + (Math.round((Number(n) + Number.EPSILON) * 100) / 100).toFixed(2);
 const el = (tag, props = {}, ...kids) => {
@@ -87,13 +90,14 @@ function lista() {
   screen(header('Mis pagos pendientes', D.cliente.nombre + ' · ' + tasaTxt), body);
 }
 function form(n) {
-  const S = { be: '', br: '', ref: '', modo: 'total', monto: String(n.disponibleBs.toFixed(2)), sending: false };
+  const S = { be: '', br: BANCO_RECEPTOR.codigo, ref: '', modo: 'total', monto: String(n.disponibleBs.toFixed(2)), sending: false };
   const sel = (list, fn, ph) => { const s = el('select', {}, el('option', { value: '', text: ph }), list.map(b => el('option', { value: b.codigo, text: `${b.codigo} - ${b.banco}` }))); s.addEventListener('change', e => fn(e.target.value)); return s; };
   const datos = el('div', { class: 'card hide', style: 'display:none' });
   const showDatos = () => {
-    const b = D.receptores.find(x => x.codigo === S.br); if (!b) { datos.style.display = 'none'; return; }
+    // Toma el titular del servidor si está disponible; si no, usa los datos fijos.
+    const b = D.receptores.find(x => x.codigo === BANCO_RECEPTOR.codigo) || BANCO_RECEPTOR;
     const line = (k, v) => v ? el('div', { class: 'row' }, el('span', { class: 'hint', text: k }), el('span', {}, v, el('button', { class: 'copy', text: 'Copiar', onclick: () => { try { navigator.clipboard.writeText(v); } catch (e) {} } }))) : null;
-    datos.replaceChildren(...[el('b', { text: 'Paga por Pago móvil a:' }), line('Banco', `${b.codigo} - ${b.banco}`), line('Cédula/RIF', b.cedula || DATOS_COBRO.cedula), line('Teléfono', b.telefono || DATOS_COBRO.telefono), line('Titular', b.titular)].filter(Boolean));
+    datos.replaceChildren(...[el('b', { text: 'Paga por Pago móvil a:' }), line('Banco', `${b.codigo} - ${b.banco}`), line('Cédula/RIF', DATOS_COBRO.cedula), line('Teléfono', DATOS_COBRO.telefono), line('Titular', limpio(b.titular))].filter(Boolean));
     datos.style.display = 'block';
   };
   const ref = el('input', { type: 'text', inputmode: 'numeric', maxlength: String(D.digitosRef), placeholder: `Últimos ${D.digitosRef} dígitos` });
@@ -106,7 +110,7 @@ function form(n) {
   const val = () => {
     const m = Number(String(S.monto).replace(',', '.')), u = m / D.tasa.v; let e = '';
     if (!(m > 0)) e = 'Escribe el monto en bolívares.'; else if (m > n.disponibleBs + 0.05) e = `El monto supera tu saldo disponible (${bs(n.disponibleBs)}).`;
-    else if (!S.be || !S.br) e = 'Elige el banco emisor y el banco receptor.'; else if (S.ref.length !== D.digitosRef) e = `Escribe los últimos ${D.digitosRef} dígitos de la referencia.`;
+    else if (!S.be) e = 'Elige el banco desde el que pagaste.'; else if (S.ref.length !== D.digitosRef) e = `Escribe los últimos ${D.digitosRef} dígitos de la referencia.`;
     eq.textContent = m > 0 ? `≈ ${usd(u)} a tasa ${D.tasa.v.toFixed(2)}` : ''; rest.textContent = (S.modo === 'abono' && m > 0 && m < n.disponibleBs - 0.05) ? `Después de este abono te quedarían ${usd(n.disponibleUsd - u)} · ${bs(n.disponibleBs - m)} por pagar.` : ''; err.textContent = (S.ref || S.be) ? e : ''; send.disabled = !!e || S.sending; return !e;
   };
   function setModo(x) { S.modo = x; S.monto = x === 'total' ? n.disponibleBs.toFixed(2) : ''; monto.value = S.monto; monto.readOnly = x === 'total'; bT.className = x === 'total' ? 'on' : ''; bA.className = x === 'abono' ? 'on' : ''; aviso.style.display = x === 'abono' ? 'block' : 'none'; if (x === 'abono') monto.focus(); val(); }
@@ -122,10 +126,11 @@ function form(n) {
   screen(header('Pagar pedido', n.id), el('div', { class: 'wrap' },
     el('div', { class: 'card' }, el('div', { class: 'row' }, el('span', { text: 'Saldo disponible' }), el('b', { text: bs(n.disponibleBs) })), el('div', { class: 'row' }, el('span', { class: 'hint', text: 'Equivale a' }), el('span', { class: 'hint', text: `${usd(n.disponibleUsd)} · tasa ${D.tasa.v.toFixed(2)}` }))),
     el('label', { text: 'Banco desde el que pagaste' }), sel(D.emisores, v => { S.be = v; val(); }, 'Elige tu banco…'),
-    el('label', { text: 'Banco al que pagaste' }), sel(D.receptores, v => { S.br = v; showDatos(); val(); }, 'Elige el banco receptor…'), datos,
+    datos,
     el('div', { class: 'seg' }, bT, bA), aviso,
     el('label', { text: 'Referencia' }), ref, el('label', { text: 'Monto pagado (Bs)' }), monto, eq, rest, err, send,
     el('button', { class: 'btn ghost', text: '← Volver', onclick: lista })));
+  showDatos();
   val();
 }
 init();
